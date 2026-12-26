@@ -17,12 +17,15 @@ jobs:
       - name: Compile C99 physics core to WebAssembly
         run: |
           mkdir -p public/wasm
-          python3 -c "
+          python3 - <<'PY'
           import re
           src = open('engine/titan_core_v2.upl', encoding='utf-8').read()
-          blocks = re.findall(r'incrustar\s+\"c\"\s*\{(.*?)\n\}', src, re.S)
-          open('/tmp/titan_core_v2.c', 'w').write('\n'.join(blocks[:1]) + '\n')
-          "
+          blocks = re.findall(r'incrustar\s+"c"\s*\{(.*?)\n\}', src, re.S)
+          if not blocks:
+              raise SystemExit('ERROR: no C block found in engine/titan_core_v2.upl')
+          open('/tmp/titan_core_v2.c', 'w', encoding='utf-8').write(blocks[0] + '\n')
+          print(f'Extracted {len(blocks[0])} bytes of C99')
+          PY
           emcc /tmp/titan_core_v2.c -O2 -s STANDALONE_WASM=0 -s MODULARIZE=1 \
             -s EXPORT_NAME=TitanCoreWasm \
             -s EXPORTED_FUNCTIONS='["_titan_kepler_solve","_titan_orbit_pos","_titan_radec_to_xyz","_titan_energy_mt","_titan_crater_km","_titan_dart_disp_km","_titan_nbody_reset","_titan_nbody_add","_titan_nbody_step","_titan_nbody_x","_titan_nbody_y","_titan_nbody_z"]' \
