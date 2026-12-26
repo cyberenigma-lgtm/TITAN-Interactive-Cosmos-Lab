@@ -36,11 +36,11 @@
 > [!TIP]
 > **TITAN no es un motor gráfico genérico; es un "Apocalypse Engine" matemático diseñado específicamente para simulaciones cosmológicas y termodinámicas de altísimo rendimiento.**
 
-- 🌌 **Volumen Estelar Extremo:** Renderizado de **83.467 estrellas reales** (Catálogo HYG/ESA Gaia) procesadas íntegramente por GPU como una nube de puntos masiva (Instanced/Point Cloud). Cada estrella brilla con su color termodinámico exacto según su clase espectral astronómica.
-- ⚙️ **Arquitectura Dual y Backend Nativo C99 (Zero-Python):** 
-  - **TITAN C99 Native Engine:** Servidor nativo de ultra-baja latencia escrito en ANSI C99 puro (`titan_server.c`), con generación de catálogos matriciales y pipeline libre de runtime de Python.
-  - **TITAN Engine Frontend (La Lógica):** Pesa **solo ~390 KB**. Es un motor puramente matemático (escrito en Vanilla JS) que calcula Gravedad N-Cuerpos, Métrica Tensorial, Óptica Relativista (Agujeros Negros) y Sincronización Ephemeris.
-  - **Graphic Driver (El Renderizador):** Utiliza **WebGL 2.0 (via Three.js r128)**, que suma unos **~600 KB** (minificado).
+- 🌌 **Volumen Cósmico Extremo (TITAN Core v2):** Renderizado de **426,074 objetos reales** al arrancar (**119,614** estrellas HYG + **100,000** estrellas SDSS DR18 + **200,000** galaxias SDSS DR18 con *redshift* `z` + **6,460** exoplanetas confirmados NASA) en **`6.50 MB`** y solo **`4` *draw calls* GPU**, más *streaming* progresivo en vivo (**`+20K ★`** / **`+50K Gal`** sin borrar capas previas).
+- ⚙️ **Arquitectura Dual (`TITAN Core v2` + `UPL+/C99`):**
+  - **TITAN Core v2 (`public/engine/titan_gl2.js`):** Motor gráfico propio WebGL2 (`GLSL ES 3.00`) de **`22.5 KB` (`23,054 B`)**, **cero dependencias (`0 Three.js · 0 Astro`)**, con 4 filtros solares reales (`Sin filtro`, `H-α 656nm`, `SDO 171 Å`, `SDO 304 Å`), anillos fijos sin ondulación (`modelTRSTilted`), disco de acreción relativista y simulador 3D de **lluvias de estrellas y bólidos** (Perseidas, Gemínidas, Leónidas, Cuadrántidas).
+  - **Núcleo Matemático `UPL+/C99` (`engine/titan_core_v2.upl`):** Solucionador de Kepler, integrador **Velocity Verlet** (`r_err = 1.810e-07 AU`), proyección J2000, cráter Melosh–Collins y desvío **DART**, compilable a WebAssembly mediante `.github/workflows/build_wasm.yml`.
+  - **Visor Complementario (`public/orbital_watch.html`):** Interfaz *Orbital Watch* en WebGL2 (`Three.js r128`, ~600 KB) con terminador día/noche 4K (`earth_night.jpg`), *shader* relativista en agujeros negros y respaldo automático **NASA/JPL SBDB** (`60` NEOs reales sin límite `429`).
 - 🪐 **Planetarium 2.0 & Modo Stellarium Diurno:** Street View inmersivo con cúpula de dispersión atmosférica Rayleigh y atajo de teclado tecla `A` / botón `[ ATMÓSFERA ]` para alternar entre el cielo diurno azul y la visibilidad de las estrellas a plena luz del día.
 - 🕳️ **Navegación de Singularidades & Agujeros Negros:** Menú global desplegable `🕳️ AGUJEROS NEGROS ▾` y badges holográficos con Hyper-Warp directo a Sagitario A*, M87*, Cygnus X-1, Gaia BH1, Gargantúa, TON 618 y la Nebulosa del Cangrejo M1.
 - ✨ **Constelaciones Oficiales UAI:** 66 segmentos de las 14 constelaciones clásicas de la Unión Astronómica Internacional (Osa Mayor, Orión y su Cinturón, Casiopea 'W', Cisne, Tauro, Pegaso con cabeza y extremidades, etc.) proyectados de forma pura en la bóveda exterior.
@@ -58,9 +58,9 @@ Gracias a la inyección directa en memoria gráfica (Instancing), TITAN desvincu
 | **Workstation Gama Alta (RTX 3080/4090)** | ~60.000 estrellas (Cuello botella CPU) | **> 15.000.000 estrellas (Límite VRAM)** | **Absoluto** |
 
 > **Arquitectura de Inversión de Roles (Role Inversion) - Explicación Técnica:**  
-> En un motor 3D clásico, el procesador (CPU) asume el rol principal de enviar órdenes individuales a la tarjeta gráfica (GPU) por cada objeto en pantalla. Si hay 83.467 estrellas, la CPU debe generar **83.467 Draw Calls** (peticiones de dibujado) por fotograma. Este rol tradicional crea un cuello de botella masivo donde la CPU llega al 100% de uso mientras la GPU espera ociosa, colapsando los FPS.
+> En un motor 3D clásico, el procesador (CPU) asume el rol principal de enviar órdenes individuales a la tarjeta gráfica (GPU) por cada objeto en pantalla. Si hay **426,074 objetos**, la CPU tendría que generar cientos de miles de *Draw Calls* por fotograma, saturándose al 100 % mientras la GPU espera ociosa.
 > 
-> **La solución de TITAN:** Aplicamos una **Inversión de Roles**. La CPU transfiere todo el peso matemático a la GPU mediante matrices pre-compiladas (Instancing). En lugar de 83.467 peticiones, TITAN comprime todo el catálogo estelar en un único paquete matricial (Float32Array) generando **1 solo Draw Call**. El cuello de botella desaparece porque la GPU (diseñada para cálculo paralelo masivo) asume el rol de procesar las 83.467 entidades de forma simultánea, dejando a la CPU libre para calcular las físicas de agujeros negros.
+> **La solución de TITAN Core v2:** Aplicamos **Inversión de Roles** + empaquetado binario **`TitanPoint16`** (`16 B / objeto`). Cada catálogo real (HYG, SDSS Estrellas, SDSS Galaxias, NASA Exoplanetas) se carga *zero-copy* en la GPU como un único `ArrayBuffer`, generando **`4` *Draw Calls* en total** para **426,074 objetos reales** en **`6.50 MB`**.
 
 ---
 
@@ -139,16 +139,17 @@ TITAN es un proyecto vivo de ingeniería astrofísica computacional y computaci�
 > - ✨ **Fábrica de Materia**: Inyecta planetas, gigantes gaseosos y estrellas directamente en la simulación
 > - 📸 **Estudio de Captura**: Exporta el framebuffer WebGL en PNG de alta resolución
 
+- ✅ **[COMPLETADO — Dic 2026]** **TITAN Core v2 (`public/engine/titan_gl2.js`, `22.5 KB`, `0 Three.js`)** con `GLSL ES 3.00`
+- ✅ **[COMPLETADO — Dic 2026]** **426,074 objetos reales** (`hyg_real.bin`, `sdss_stars_100k.bin`, `sdss_200k.bin`, `exoplanets_real.bin`) en `6.50 MB` y `4` *draw calls*
+- ✅ **[COMPLETADO — Dic 2026]** **Streaming progresivo en vivo** (`+20K ★` y `+50K Gal` desde SDSS DR18 sin borrar capas previas)
+- ✅ **[COMPLETADO — Dic 2026]** **4 filtros reales de telescopio solar** (`Sin filtro`, `H-α 656nm`, `SDO 171 Å`, `SDO 304 Å`) + explicación física
+- ✅ **[COMPLETADO — Dic 2026]** **Simulador 3D de lluvias de estrellas y bólidos** (Perseidas, Gemínidas, Leónidas, Cuadrántidas) con seguimiento en directo
+- ✅ **[COMPLETADO — Dic 2026]** **Respaldo NASA/JPL SBDB** (`60` NEOs reales sin límite `429`), anillos fijos en Saturno (`26.73°`) y Urano (`97.77°`), y *shader* relativista en agujeros negros
+- ✅ **[COMPLETADO — Dic 2026]** **Núcleo `UPL+/C99`** (`engine/titan_core_v2.upl`) + compilación automática a `.wasm` en GitHub Actions
 - ✅ **[COMPLETADO]** Topología N-dimensional (cúbica, Manhattan, esférica) en tiempo real
 - ✅ **[COMPLETADO]** Conexión API NASA JPL CNEOS — asteroides NEO reales con nombre y velocidad
-- ✅ **[COMPLETADO]** **Catálogo HYG/Gaia: 83.467 estrellas reales — Point Cloud GPU con shader termodinámico**
-- ✅ **[COMPLETADO]** **Física termodinámica completa (Espaguetización + Plasma Jets + Horizonte de Sucesos)**
 - ✅ **[COMPLETADO]** **TITAN Studio: Telemetría Láser + Fábrica de Materia + Captura de Imágenes**
-- ✅ **[COMPLETADO]** **Astrometría avanzada: identifica estrellas reales Gaia por clic en Point Cloud**
-- ✅ **[COMPLETADO]** **Corrección de coordenadas mundiales WebGL (getWorldPosition) para físicas precisas**
-- 🚀 **[EN DESARROLLO]** TITAN-CRAFT: Nave pilotable 6DOF con inercia y económia espacial
-- 🎮 **[EN DESARROLLO]** Motor RPG: Descubrimientos, XP y desbloqueo de naves
-- 🌌 Módulo galáctica: Andrómeda M31 y Grupo Local completo
+- 🌌 Módulo galáctico extendido: integración incremental Gaia DR3 cuando se restablezca el espejo TAP
 - 🪐 Simulador de atmósferas exoplanetarias y espectrometría 3D
 
 ---
@@ -165,23 +166,37 @@ TITAN cumple los requisitos para ayudas de innovación tecnológica, divulgació
 
 ### 🧩 7. Arquitectura del Sistema
 ```
-/ApocalypseEngine
+/TITAN-Interactive-Cosmos-Lab
+  /.github/workflows
+    build_wasm.yml          ← Compilación automática UPL+/C99 → titan_core_v2.wasm
+  /docs
+    TITAN_V2_PRESENTACION.md ← Presentación completa y 8 capturas verificadas en Chrome
+    /screenshots            ← Capturas reales de titan_v2.html y orbital_watch.html
+  /engine
+    titan_core_v2.upl       ← Física Kepler, Velocity Verlet, J2000, DART y Melosh–Collins
+    titan_bin_packer.upl    ← Empaquetador binario TitanPoint16 (16 B / objeto)
+    pack_sdss_full.c        ← Empaquetador SDSS DR18 (200K galaxias + 100K estrellas)
+    pack_exo.c              ← Empaquetador NASA Exoplanet Archive (6,460 exoplanetas)
   /public
-    index.html              ← Interfaz principal del laboratorio
-    space_engine.js         ← Motor de renderizado 3D WebGL y físicas (320KB)
-    lab_apps.js             ← TITAN Studio (Astrometría, N-Cuerpos, Telemetría, Captura)
-    titan_game_layer.js     ← Módulo de vuelo espacial y RPG
-    style.css               ← Sistema de diseño glassmorphism / cyberpunk
-    /textures               ← Texturas planetarias NASA
+    titan_v2.html           ← Visor nativo WebGL2 cero dependencias (426K objetos reales)
+    orbital_watch.html      ← Visor Orbital Watch (Three.js r128, mapa local, JPL SBDB)
+    index.html              ← Portal principal del laboratorio
+    /engine
+      titan_gl2.js          ← Motor WebGL2 / GLSL ES 3.00 propio (22.5 KB)
+      titan_lab.js          ← LabOS (H–R, N-Cuerpos, TDE, Impacto & DART)
+      titan_logic.js        ← Eras cósmicas, DVTRGAS-30 y HiPS/NASA Img
+    /assets
+      titan_logo.svg        ← Logotipo oficial TITAN (conservado intacto)
+    /textures               ← Texturas planetarias NASA + earth_night.jpg (4K)
     /data
-      gaia_stars.json       ← 83.467 estrellas reales (HYG: Hipparcos + Yale + Gliese)
-      hipparcos.json        ← Catálogo fotométrico Hipparcos (~120k puntos)
-      milky_way.bin         ← Reconstrucción volumétrica Vía Láctea (1M puntos)
-      cosmic_web.bin        ← Filamentos del Universo Observable
-  /scripts
-    fetch_gaia_data.py      ← Descargador automático catálogo HYG (ESA/Gaia)
+      hyg_real.bin          ← 119,614 estrellas reales HYG (1.83 MB, 1 Draw Call)
+      sdss_stars_100k.bin   ← 100,000 estrellas reales SDSS DR18 (1.53 MB, 1 Draw Call)
+      sdss_200k.bin         ← 200,000 galaxias reales SDSS DR18 (3.05 MB, 1 Draw Call)
+      exoplanets_real.bin   ← 6,460 exoplanetas confirmados NASA (100.9 KB, 1 Draw Call)
+      jpl_neos_live.json    ← 60 asteroides cercanos reales NASA/JPL SBDB
+      nebulae.json          ← 144 nebulosas 3D
+      gaia_stars.json       ← 83,467 estrellas reales (JSON para LabOS / Orbital Watch)
   /core                     ← Núcleo DVTRGAS [PROPIETARIO — No publicado]
-  server.py                 ← Servidor API datos astronómicos (Python)
 ```
 
 ---
@@ -239,16 +254,17 @@ TITAN visualizes complex astronomical phenomena, real galactic structures, real 
 > - ✨ **Matter Factory**: Injects planets, gas giants, and stars directly into the simulation
 > - 📸 **Capture Studio**: Exports the WebGL GPU framebuffer as a full-resolution PNG
 
+- ✅ **[COMPLETED — Dec 2026]** **TITAN Core v2 (`public/engine/titan_gl2.js`, `22.5 KB`, `0 Three.js`)** — native `GLSL ES 3.00` engine
+- ✅ **[COMPLETED — Dec 2026]** **426,074 real cosmic objects** (`hyg_real.bin`, `sdss_stars_100k.bin`, `sdss_200k.bin`, `exoplanets_real.bin`) in `6.50 MB` and `4` draw calls
+- ✅ **[COMPLETED — Dec 2026]** **Progressive live streaming** (`+20K ★` and `+50K Gal` from SDSS DR18 without erasing previous layers)
+- ✅ **[COMPLETED — Dec 2026]** **4 real solar telescope filters** (`Unfiltered 5,778 K`, `H-α 656nm`, `SDO 171 Å`, `SDO 304 Å`) with physical explanation
+- ✅ **[COMPLETED — Dec 2026]** **Live 3D meteor showers & bolides** (Perseids, Geminids, Leonids, Quadrantids) with camera tracking
+- ✅ **[COMPLETED — Dec 2026]** **NASA/JPL SBDB NEO fallback** (`60` real asteroids, no `429` limit), fixed Saturn (`26.73°`) & Uranus (`97.77°`) ring tilts, and relativistic black hole shader
+- ✅ **[COMPLETED — Dec 2026]** **`UPL+/C99` physics kernel** (`engine/titan_core_v2.upl`) + GitHub Actions `.wasm` build
 - ✅ **[COMPLETED]** Real-time N-dimensional topology panel (cubic, Manhattan, spherical)
 - ✅ **[COMPLETED]** NASA JPL CNEOS async API — real NEO asteroids with name and velocity
-- ✅ **[COMPLETED]** **HYG/Gaia catalog: 83,467 real stars — GPU Point Cloud with thermodynamic shader**
-- ✅ **[COMPLETED]** **Complete thermodynamic physics (Spaghettification + Plasma Jets + Event Horizon)**
 - ✅ **[COMPLETED]** **TITAN Studio: Laser Telemetry + Matter Factory + Image Capture**
-- ✅ **[COMPLETED]** **Advanced Astrometry: identifies real Gaia stars by click on GPU Point Cloud**
-- ✅ **[COMPLETED]** **WebGL world coordinate fix (getWorldPosition) for precise gravitational physics**
-- 🚀 **[IN DEVELOPMENT]** TITAN-CRAFT: 6DOF pilotable ship with inertia and space economy
-- 🎮 **[IN DEVELOPMENT]** RPG Engine: Discoveries, XP, and ship unlocking
-- 🌌 Galactic expansion: Andromeda M31 and full Local Group
+- 🌌 Extended galactic expansion: incremental Gaia DR3 streaming once the ESA TAP mirror recovers
 - 🪐 Exoplanetary atmosphere simulator and 3D spectrometry
 
 ---
@@ -260,23 +276,37 @@ TITAN meets criteria for technological innovation, scientific outreach, universi
 
 ### 🧩 5. System Architecture
 ```
-/ApocalypseEngine
+/TITAN-Interactive-Cosmos-Lab
+  /.github/workflows
+    build_wasm.yml          ← Automated UPL+/C99 → titan_core_v2.wasm build
+  /docs
+    TITAN_V2_PRESENTACION.md ← Full presentation & 8 Chrome-verified screenshots
+    /screenshots            ← Real captures of titan_v2.html & orbital_watch.html
+  /engine
+    titan_core_v2.upl       ← Kepler, Velocity Verlet, J2000, DART & Melosh–Collins math
+    titan_bin_packer.upl    ← TitanPoint16 binary packer (16 B / object)
+    pack_sdss_full.c        ← SDSS DR18 packer (200K galaxies + 100K stars)
+    pack_exo.c              ← NASA Exoplanet Archive packer (6,460 exoplanets)
   /public
-    index.html              ← Main laboratory interface
-    space_engine.js         ← 3D WebGL rendering & physics engine (320KB)
-    lab_apps.js             ← TITAN Studio (Astrometry, N-Body, Telemetry, Capture)
-    titan_game_layer.js     ← Space flight & RPG progression module
-    style.css               ← Glassmorphism & cyberpunk UI design system
-    /textures               ← NASA planetary textures
+    titan_v2.html           ← Zero-dependency native WebGL2 viewer (426K real objects)
+    orbital_watch.html      ← Orbital Watch viewer (Three.js r128, local map, JPL SBDB)
+    index.html              ← Main laboratory portal
+    /engine
+      titan_gl2.js          ← Custom WebGL2 / GLSL ES 3.00 engine (22.5 KB)
+      titan_lab.js          ← LabOS (H–R, N-Body, TDE, Impact & DART)
+      titan_logic.js        ← Cosmic eras, DVTRGAS-30 & HiPS/NASA Img
+    /assets
+      titan_logo.svg        ← Official TITAN logo (preserved intact)
+    /textures               ← NASA planetary textures + earth_night.jpg (4K)
     /data
-      gaia_stars.json       ← 83,467 real stars (HYG: Hipparcos + Yale + Gliese)
-      hipparcos.json        ← Hipparcos photometric catalog (~120k points)
-      milky_way.bin         ← Volumetric Milky Way reconstruction (1M points)
-      cosmic_web.bin        ← Observable Universe galactic filaments
-  /scripts
-    fetch_gaia_data.py      ← Auto-downloader for HYG/Gaia catalog
-  /core                     ← DVTRGAS backend core [PROPRIETARY — Not Published]
-  server.py                 ← Astronomical data API server (Python)
+      hyg_real.bin          ← 119,614 real HYG stars (1.83 MB, 1 Draw Call)
+      sdss_stars_100k.bin   ← 100,000 real SDSS DR18 stars (1.53 MB, 1 Draw Call)
+      sdss_200k.bin         ← 200,000 real SDSS DR18 galaxies (3.05 MB, 1 Draw Call)
+      exoplanets_real.bin   ← 6,460 confirmed NASA exoplanets (100.9 KB, 1 Draw Call)
+      jpl_neos_live.json    ← 60 real NASA/JPL SBDB close approaches
+      nebulae.json          ← 144 3D nebulae
+      gaia_stars.json       ← 83,467 real stars (JSON for LabOS / Orbital Watch)
+  /core                     ← Proprietary DVTRGAS core [Not Published]
 ```
 
 ---
