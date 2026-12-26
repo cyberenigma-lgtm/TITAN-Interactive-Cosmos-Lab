@@ -121,7 +121,7 @@ TITAN es un proyecto vivo de ingeniería astrofísica computacional y computaci�
 
 ### 🗺️ 4. Roadmap Público (2026–2027)
 
-> **🚀 ACTUALIZACIÓN MAYOR (Agosto 2026) — Catálogo Gaia, TITAN Studio & Físicas Termodinámicas**
+> **🚀 ACTUALIZACIÓN MAYOR (Diciembre 2026 — v1) — Catálogo Gaia, TITAN Studio & Físicas Termodinámicas**
 >
 > **Catálogo Estelar Real (HYG / Gaia ESA):**
 > El fondo del motor ya no es un skybox estático. Son **83.467 estrellas reales** del catálogo HYG (Hipparcos + Yale + Gliese), renderizadas como **Nube de Puntos GPU** con shader GLSL personalizado y color termodinámico real por clase espectral (O, B, A, F, G, K, M). Cada estrella es clicable devolviendo su ID HIP real, distancia en años luz, magnitud visual y clase espectral.
@@ -236,7 +236,7 @@ TITAN visualizes complex astronomical phenomena, real galactic structures, real 
 
 ### 🗺️ 3. Public Roadmap (2026–2027)
 
-> **🚀 MAJOR UPDATE (August 2026) — Gaia Catalog, TITAN Studio & Thermodynamic Physics**
+> **🚀 MAJOR UPDATE (December 2026 — v1) — Gaia Catalog, TITAN Studio & Thermodynamic Physics**
 >
 > **Real Star Catalog (HYG / Gaia ESA):**
 > The engine background is no longer a static skybox. It now renders **83,467 real stars** from the HYG catalog (Hipparcos + Yale + Gliese) as a **GPU Point Cloud** with a custom GLSL shader and real thermodynamic color per spectral class (O, B, A, F, G, K, M). Every star is clickable, returning its real HIP ID, distance in light-years, visual magnitude, and spectral class.
