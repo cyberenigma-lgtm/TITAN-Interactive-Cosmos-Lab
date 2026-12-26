@@ -18,13 +18,25 @@ jobs:
         run: |
           mkdir -p public/wasm
           python3 - <<'PY'
-          import re
           src = open('engine/titan_core_v2.upl', encoding='utf-8').read()
-          blocks = re.findall(r'incrustar\s+"c"\s*\{(.*?)\n\}', src, re.S)
-          if not blocks:
-              raise SystemExit('ERROR: no C block found in engine/titan_core_v2.upl')
-          open('/tmp/titan_core_v2.c', 'w', encoding='utf-8').write(blocks[0] + '\n')
-          print(f'Extracted {len(blocks[0])} bytes of C99')
+          marker = 'incrustar "c" {'
+          idx = src.find(marker)
+          if idx == -1:
+              raise SystemExit('ERROR: marker not found in engine/titan_core_v2.upl')
+          start = idx + len(marker)
+          depth, pos = 1, start
+          while pos < len(src) and depth > 0:
+              ch = src[pos]
+              if ch == '{':
+                  depth += 1
+              elif ch == '}':
+                  depth -= 1
+              pos += 1
+          if depth != 0:
+              raise SystemExit('ERROR: unbalanced braces in C99 block')
+          c_code = src[start:pos - 1]
+          open('/tmp/titan_core_v2.c', 'w', encoding='utf-8').write(c_code + '\n')
+          print(f'Extracted {len(c_code)} bytes of C99')
           PY
           emcc /tmp/titan_core_v2.c -O2 -s STANDALONE_WASM=0 -s MODULARIZE=1 \
             -s EXPORT_NAME=TitanCoreWasm \
