@@ -1,0 +1,62 @@
+// ============================================================================
+// TITAN LAB x UPL+ :: orbital_kepler.upl
+// Solver kepleriano determinista (Newton-Raphson) + energia cinetica y crater
+// transitorio (Melosh-Collins) + deflexion DART en UPL+ puro (0% Python).
+// Autor: Jose Manuel (cyberenigma-lgtm) | Derechos Reservados (c) 2026
+// ============================================================================
+modulo orbital_kepler;
+
+incrustar "c" {
+#include <math.h>
+#include <stdio.h>
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+static double titan_solve_kepler(double M, double e) {
+    double E = M;
+    for (int i = 0; i < 6; i++) {
+        double f = E - e * sin(E) - M;
+        double fp = 1.0 - e * cos(E);
+        if (fabs(fp) < 1e-12) break;
+        E -= f / fp;
+    }
+    return E;
+}
+
+static double titan_energy_mt(double d_meters, double vel_kms) {
+    double r = d_meters * 0.5;
+    double mass = (4.0 / 3.0) * M_PI * r * r * r * 2600.0;
+    double v = vel_kms * 1000.0;
+    return (0.5 * mass * v * v) / 4.184e15;
+}
+
+static double titan_crater_km(double d_meters, double vel_kms) {
+    double v = vel_kms * 1000.0;
+    double dt = 1.161 * pow(2600.0 / 2500.0, 1.0 / 3.0)
+              * pow(d_meters, 0.78) * pow(v, 0.44)
+              * pow(9.81, -0.22) * pow(sin(M_PI / 4.0), 1.0 / 3.0);
+    return dt / 1000.0;
+}
+
+static double titan_dart_disp_km(double dv_mms, double days) {
+    return (dv_mms / 1000.0) * (days * 86400.0) / 1000.0;
+}
+}
+
+pub funcion principal() -> i32 {
+    incrustar "c" {
+        double M = 1.25;
+        double e = 0.22;
+        double E = titan_solve_kepler(M, e);
+        double err = fabs((E - e * sin(E)) - M);
+        double mt = titan_energy_mt(140.0, 18.5);
+        double cr = titan_crater_km(140.0, 18.5);
+        double ds = titan_dart_disp_km(10.0, 30.0);
+        printf("[TITAN KEPLER UPL+] M=%.4f e=%.2f -> E=%.10f (res=%.2e)\n", M, e, E, err);
+        printf("[DEFENSA PLANETARIA] d=140m v=18.5km/s -> %.1f MT TNT | crater ~%.2f km\n", mt, cr);
+        printf("[SIMULADOR DART]     dv=10mm/s en 30d -> desvio +%.1f km\n", ds);
+    }
+    retornar 0;
+}
+

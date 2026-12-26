@@ -52,7 +52,12 @@ temp_*.txt
 simulacion.json
 
 # === DATOS ASTRONÓMICOS MASIVOS (demasiado grandes para GitHub) ===
+data_raw/
 public/data/*.bin
+!public/data/hyg_real.bin
+!public/data/exoplanets_real.bin
+!public/data/sdss_200k.bin
+!public/data/sdss_stars_100k.bin
 public/data/hipparcos.json
 public/data/galaxy_1m.json
 

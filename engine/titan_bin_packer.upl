@@ -1,0 +1,98 @@
+// ============================================================================
+// TITAN Core v2 :: Conversor REAL hygdata_v3.csv (32.4 MB) -> hyg_real.bin
+// Layout 16 bytes por estrella (WebGL2 zero-copy ArrayBuffer):
+//   [0..3] float32 x | [4..7] float32 y | [8..11] float32 z | [12..15] u8 r,g,b,kind
+// Autor: Jose Manuel (cyberenigma-lgtm) | Derechos Reservados (c) 2026
+// ============================================================================
+modulo titan_bin_packer;
+
+incrustar "c" {
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <math.h>
+#include <string.h>
+#include <time.h>
+
+typedef struct {
+    float x, y, z;
+    uint8_t r, g, b, kind;
+} TitanPoint16;
+
+static void spectral_rgb(char sp, uint8_t *r, uint8_t *g, uint8_t *b) {
+    switch (sp) {
+        case 'O': *r = 155; *g = 176; *b = 255; break;
+        case 'B': *r = 170; *g = 191; *b = 255; break;
+        case 'A': *r = 202; *g = 215; *b = 255; break;
+        case 'F': *r = 248; *g = 247; *b = 255; break;
+        case 'G': *r = 255; *g = 244; *b = 234; break;
+        case 'K': *r = 255; *g = 210; *b = 161; break;
+        case 'M': *r = 255; *g = 204; *b = 111; break;
+        default:  *r = 225; *g = 235; *b = 255; break;
+    }
+}
+
+static int pack_hyg_csv(const char *csv_path, const char *bin_path) {
+    clock_t t0 = clock();
+    FILE *in = fopen(csv_path, "rb");
+    if (!in) { fprintf(stderr, "[ERROR] No se pudo abrir %s\n", csv_path); return 1; }
+    FILE *out = fopen(bin_path, "wb");
+    if (!out) { fclose(in); fprintf(stderr, "[ERROR] No se pudo crear %s\n", bin_path); return 1; }
+
+    fseek(in, 0, SEEK_END);
+    long csv_bytes = ftell(in);
+    fseek(in, 0, SEEK_SET);
+
+    static TitanPoint16 batch[4096];
+    size_t bpos = 0, count = 0;
+    char line[1024];
+    int first = 1;
+    while (fgets(line, sizeof line, in)) {
+        if (first) { first = 0; continue; }
+        /* Split CSV fields (empty fields preserved) */
+        const char *fields[24] = {0};
+        int fidx = 0;
+        char *p = line;
+        fields[fidx++] = p;
+        while (*p && fidx < 24) {
+            if (*p == ',') { *p = 0; fields[fidx++] = p + 1; }
+            p++;
+        }
+        if (fidx < 20) continue;
+        double x = atof(fields[17]);
+        double y = atof(fields[18]);
+        double z = atof(fields[19]);
+        if (x == 0.0 && y == 0.0 && z == 0.0) continue;
+        char sp = (fields[15] && fields[15][0]) ? fields[15][0] : 'G';
+        TitanPoint16 pt;
+        pt.x = (float)x;
+        pt.y = (float)y;
+        pt.z = (float)z;
+        spectral_rgb(sp, &pt.r, &pt.g, &pt.b);
+        pt.kind = 0;
+        batch[bpos++] = pt;
+        if (bpos == 4096) { fwrite(batch, sizeof(TitanPoint16), bpos, out); bpos = 0; }
+        count++;
+    }
+    if (bpos > 0) fwrite(batch, sizeof(TitanPoint16), bpos, out);
+    fclose(in);
+    fclose(out);
+    double ms = 1000.0 * (double)(clock() - t0) / (double)CLOCKS_PER_SEC;
+    long bin_bytes = (long)(count * sizeof(TitanPoint16));
+    double ratio = (bin_bytes > 0) ? ((double)csv_bytes / (double)bin_bytes) : 0.0;
+    printf("[TITAN PACKER UPL+] %zu estrellas reales -> %s\n", count, bin_path);
+    printf("  CSV: %ld B (%.2f MB) | BIN: %ld B (%.2f MB, 16 B/obj)\n",
+           csv_bytes, csv_bytes / 1048576.0, bin_bytes, bin_bytes / 1048576.0);
+    printf("  Compresion: %.2fx | Tiempo total: %.2f ms\n", ratio, ms);
+    return count > 0 ? 0 : 2;
+}
+}
+
+pub funcion principal() -> i32 {
+    incrustar "c" {
+        const char *csv = "C:\\tmp\\TITAN-Interactive-Cosmos-Lab\\public\\data\\hygdata_v3.csv";
+        const char *bin = "C:\\tmp\\TITAN-Interactive-Cosmos-Lab\\public\\data\\hyg_real.bin";
+        return pack_hyg_csv(csv, bin);
+    }
+    retornar 0;
+}

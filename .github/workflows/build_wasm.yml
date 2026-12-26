@@ -1,0 +1,35 @@
+name: Build TITAN Core v2 WASM
+
+on:
+  push:
+    branches: ["main"]
+    paths: ["engine/titan_core_v2.upl", ".github/workflows/build_wasm.yml"]
+  workflow_dispatch:
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - name: Compile C99 physics core to WebAssembly
+        run: |
+          mkdir -p public/wasm
+          python3 -c "
+          import re
+          src = open('engine/titan_core_v2.upl', encoding='utf-8').read()
+          blocks = re.findall(r'incrustar\s+\"c\"\s*\{(.*?)\n\}', src, re.S)
+          open('/tmp/titan_core_v2.c', 'w').write('\n'.join(blocks[:1]) + '\n')
+          "
+          emcc /tmp/titan_core_v2.c -O2 -s STANDALONE_WASM=0 -s MODULARIZE=1 \
+            -s EXPORT_NAME=TitanCoreWasm \
+            -s EXPORTED_FUNCTIONS='["_titan_kepler_solve","_titan_orbit_pos","_titan_radec_to_xyz","_titan_energy_mt","_titan_crater_km","_titan_dart_disp_km","_titan_nbody_reset","_titan_nbody_add","_titan_nbody_step","_titan_nbody_x","_titan_nbody_y","_titan_nbody_z"]' \
+            -o public/wasm/titan_core_v2.js
+          ls -lh public/wasm/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-core-v2-wasm
+          path: public/wasm/
+
