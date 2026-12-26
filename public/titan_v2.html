@@ -87,6 +87,7 @@
     <button class="btn" id="btnStreet" style="margin-left:5px;border-color:#38bdf8;color:#bae6fd;">🌍 Cúpula (A)</button>
     <button class="btn" id="btnAnaglyph" style="margin-left:5px;border-color:#f43f5e;color:#fecdd3;">👓 3D</button>
     <button class="btn" id="btnToggleConsole" style="margin-left:5px;border-color:#d4a843;color:#fde68a;">TITAN$</button>
+    <button class="btn" id="btnLang" style="margin-left:5px;border-color:#22d3ee;color:#67e8f9;" title="Switch ES / EN">🌐 EN</button>
   </header>
 
   <section class="left">
@@ -269,6 +270,17 @@
     import { TitanGL2, Mat4, TitanMath } from './engine/titan_gl2.js';
     import { COSMIC_ERAS, DVTRGAS30Grid, fetchNasaImage, getHiPSUrl, parallaxToDistance } from './engine/titan_logic.js';
     import { drawHRDiagram, NBodyLab, schwarzschildKm, BlackHoleLab, ImpactLab } from './engine/titan_lab.js';
+    import { detectLang, applyTitanLang } from './engine/titan_i18n.js';
+
+    let currentLang = detectLang();
+    let i18n = applyTitanLang(currentLang);
+    document.getElementById('btnLang').onclick = () => {
+      currentLang = currentLang === 'es' ? 'en' : 'es';
+      try { localStorage.setItem('titan_lang', currentLang); } catch (_) {}
+      i18n = applyTitanLang(currentLang);
+      SUN_FILTER_INFO.splice(0, SUN_FILTER_INFO.length, ...i18n.sunInfo);
+      logTitan(`[LANG] Switched UI to ${currentLang.toUpperCase()}`);
+    };
 
     const nbody = new NBodyLab();
     const bhLab = new BlackHoleLab();
@@ -686,12 +698,7 @@
     let NEOS = [], JWST = [], selectedNeo = null, activeTab = 'exo', searchTerm = '';
     let showGaia = true, showExo = true, showSdss = true, showSdssStars = true, showConst = true, showNeb = true, showOrbits = true, showTags = true, showDeep = true;
     let sunFilter = 0;
-    const SUN_FILTER_INFO = [
-      'Sin filtro (Luz visible · ~5,778 K): Así es el Sol real desde el espacio: blanco puro. Solo se ve amarillo desde la Tierra porque la atmósfera dispersa la luz azul.',
-      'Filtro H-α (656.28 nm · ~10,000 K): Aísla la emisión del hidrógeno ionizado en la cromosfera y oculta el deslumbramiento de la fotosfera para revelar filamentos y protuberancias.',
-      'Filtro SDO AIA 171 Å (EUV · ~600,000 K): Ultravioleta extremo captado desde el espacio (SDO de la NASA) para observar bucles coronales de plasma atrapados en el campo magnético.',
-      'Filtro SDO AIA 304 Å (UV · ~50,000 K): Muestra el helio ionizado en la región de transición y cromosfera alta; es la longitud usada para ver fulguraciones y erupciones solares.'
-    ];
+    const SUN_FILTER_INFO = [...i18n.sunInfo];
     let camMode = 'earth', yaw = 0.72, pitch = 0.32, dist = 9.5;
     let target = [Math.cos(0.4) * EARTH_ORBIT_R, 0, Math.sin(0.4) * EARTH_ORBIT_R];
     let warpGoal = null, lastWarp = null, playing = true, simDay = 0, simSpeed = 1.0, dartDv = 0;
