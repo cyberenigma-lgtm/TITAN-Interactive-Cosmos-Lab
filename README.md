@@ -15,8 +15,8 @@
 > [!IMPORTANT]
 > **Nuevo motor propio `public/engine/titan_gl2.js` (`22.5 KB`, GLSL ES 3.00, cero dependencias)** junto a **426,074 objetos cósmicos reales en `6.50 MB` y `4` *draw calls* GPU**.
 > - **Presentación completa y 8 capturas verificadas en Chrome:** [`docs/TITAN_V2_PRESENTACION.md`](docs/TITAN_V2_PRESENTACION.md)
-> - **Visor nativo v2:** [`public/titan_v2.html`](public/titan_v2.html) (**119,614** estrellas HYG + **100,000** estrellas SDSS DR18 + **200,000** galaxias SDSS DR18 + **6,460** exoplanetas NASA + **60** NEOs reales NASA/JPL SBDB + *streaming* progresivo `+20K ★` / `+50K Gal` + **4 filtros solares reales** + **lluvias de estrellas y bólidos 3D**).
-> - **Orbital Watch mejorado:** [`public/orbital_watch.html`](public/orbital_watch.html) (anillos fijos sin ondulación en Saturno `26.73°` y Urano `97.77°`, *shader* relativista en agujeros negros, `skyDome` infinito, mapa local de la Tierra sin error `429` y respaldo NASA/JPL SBDB).
+> - **Abrir visor nativo v2 en GitHub Pages:** **[`titan_v2.html` (426K objetos · LabOS · Filtros Solares · Bólidos)](https://cyberenigma-lgtm.github.io/TITAN-Interactive-Cosmos-Lab/public/titan_v2.html)**
+> - **Abrir Orbital Watch en GitHub Pages:** **[`orbital_watch.html` (Three.js r128 · JPL SBDB)](https://cyberenigma-lgtm.github.io/TITAN-Interactive-Cosmos-Lab/public/orbital_watch.html)**
 
 <p align="center">
   <img src="docs/screenshots/01_titan_v2_tierra_neo.png" width="49%" alt="TITAN Core v2 Tierra y NEOs JPL" />
