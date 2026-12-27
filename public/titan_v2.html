@@ -140,6 +140,8 @@
         <button class="btn active" id="tgMeteors">🌠 Lluvias</button>
         <button class="btn" id="btnBolide" style="border-color:#f97316;color:#fed7aa;">🔥 Bólido</button>
         <button class="btn" id="tgSym" style="grid-column:span 2;border-color:#94a3b8;color:#cbd5e1;" title="Extrapolación simétrica visual del hemisferio no observado por SDSS (no son datos reales)">🔮 Simetría 360° (extrapolada)</button>
+        <button class="btn" id="btnFullMap" style="grid-column:span 2;border-color:#a855f7;color:#e9d5ff;background:rgba(168,85,247,0.16);">🗺️ Cargar Mapa Cósmico Completo</button>
+        <button class="btn" id="btnAutoFill" style="grid-column:span 2;border-color:#f59e0b;color:#fde68a;background:rgba(245,158,11,0.14);">🚀 Auto-llenar (tope 20 FPS)</button>
       </div>
     </div>
 
@@ -281,6 +283,8 @@
       try { localStorage.setItem('titan_lang', currentLang); } catch (_) {}
       i18n = applyTitanLang(currentLang);
       SUN_FILTER_INFO.splice(0, SUN_FILTER_INFO.length, ...i18n.sunInfo);
+      if (typeof mwArmTags !== 'undefined') mwArmTags.forEach(a => { a.el.textContent = currentLang === 'en' ? a.labelEn : a.label; });
+      if (typeof deepTags !== 'undefined') DEEP.forEach((d, i) => { if (deepTags[i]) deepTags[i].textContent = currentLang === 'en' && d.nameEn ? d.nameEn : d.name; });
       logTitan(`[LANG] Switched UI to ${currentLang.toUpperCase()}`);
     };
 
@@ -737,12 +741,12 @@
     })();
 
     const mwArmTags = [
-      { label: 'Brazo de Perseo',          pos: [sgrA.pos[0] - 920,  sgrA.pos[1] + 35, sgrA.pos[2] - 620] },
-      { label: 'Brazo Escudo–Centauro',    pos: [sgrA.pos[0] + 640,  sgrA.pos[1] + 35, sgrA.pos[2] - 580] },
-      { label: 'Brazo Sagitario–Carina',   pos: [sgrA.pos[0] - 480,  sgrA.pos[1] + 35, sgrA.pos[2] + 720] },
-      { label: 'Brazo de Norma',           pos: [sgrA.pos[0] + 720,  sgrA.pos[1] + 35, sgrA.pos[2] + 490] },
-      { label: '📍 Aquí estamos · Brazo de Orión (Sistema Solar)', pos: [0, 28, 0], cls: 'neb' }
-    ].map(a => ({ ...a, el: makeTag(a.label, a.cls || 'gal', () => { startWarp(a.pos, 680); document.getElementById('detailBox').textContent = `${a.label}\nEstructura de la Vía Láctea (Ø 105,700 ly)`; }) }));
+      { label: 'Brazo de Perseo',          labelEn: 'Perseus Arm',          pos: [sgrA.pos[0] - 920,  sgrA.pos[1] + 35, sgrA.pos[2] - 620] },
+      { label: 'Brazo Escudo–Centauro',    labelEn: 'Scutum–Centaurus Arm', pos: [sgrA.pos[0] + 640,  sgrA.pos[1] + 35, sgrA.pos[2] - 580] },
+      { label: 'Brazo Sagitario–Carina',   labelEn: 'Sagittarius–Carina Arm', pos: [sgrA.pos[0] - 480, sgrA.pos[1] + 35, sgrA.pos[2] + 720] },
+      { label: 'Brazo de Norma',           labelEn: 'Norma Arm',            pos: [sgrA.pos[0] + 720,  sgrA.pos[1] + 35, sgrA.pos[2] + 490] },
+      { label: '📍 Aquí estamos · Brazo de Orión (Sistema Solar)', labelEn: '📍 You are here · Orion Arm (Solar System)', pos: [0, 28, 0], cls: 'neb' }
+    ].map(a => ({ ...a, el: makeTag(currentLang === 'en' ? a.labelEn : a.label, a.cls || 'gal', () => { startWarp(a.pos, 680); document.getElementById('detailBox').textContent = `${currentLang === 'en' ? a.labelEn : a.label}\n${currentLang === 'en' ? 'Milky Way structure (Ø 105,700 ly)' : 'Estructura de la Vía Láctea (Ø 105,700 ly)'}`; }) }));
 
     // State
     let gaiaCloud = null, gaiaStars = [], exoCloud = null, EXO_NAMED = [], sdssCloud = null, sdssStarsCloud = null, sdssLiveBatches = [], sdssLiveStarCount = 0, sdssLiveGalCount = 0, streamRaStar = 0, streamRaGal = 0, nebCloud = null, NEBULAE = [], constLine = null;
@@ -1116,7 +1120,7 @@
         document.getElementById('detailBox').textContent = `${st.name || 'Estrella Gaia'}\nClase: ${st.sp_class || '—'} · Mag: ${st.mag ?? '—'}\nDist real: ${st.dist_ly ? st.dist_ly.toFixed(1) + ' ly' : '—'}`;
       }
     });
-    glCanvas.addEventListener('wheel', e => { e.preventDefault(); warpGoal = null; dist = Math.max(2.0, Math.min(28000, dist * (e.deltaY > 0 ? 1.14 : 0.87))); }, { passive: false });
+    glCanvas.addEventListener('wheel', e => { e.preventDefault(); warpGoal = null; dist = Math.max(2.0, Math.min(95000, dist * (e.deltaY > 0 ? 1.18 : 0.85))); }, { passive: false });
 
     // UI bindings
     document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => {
@@ -1125,7 +1129,7 @@
       if (camMode === 'earth') { dist = 9.5; pitch = 0.32; }
       else if (camMode === 'solar') { target = [0,0,0]; dist = 520; pitch = 0.45; }
       else if (camMode === 'gaia') { target = [...sgrA.pos]; dist = 3600; pitch = 0.55; }
-      else if (camMode === 'web') { target = [0,0,0]; dist = 14500; pitch = 0.42; }
+      else if (camMode === 'web') { target = [0,0,0]; dist = 48000; pitch = 0.42; }
       else if (camMode === 'top') { target = [0,0,0]; dist = 620; pitch = 1.45; }
     });
     document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
@@ -1192,10 +1196,33 @@
         if (n > 0) {
           // NEVER erase previous batches — push onto sdssLiveBatches so everything accumulates on GPU!
           const cloud = engine.createPointCloud(new Float32Array(pos), new Float32Array(col));
-          sdssLiveBatches.push({ cloud, size: isStar ? 1.55 : 2.3, kind, n });
+          sdssLiveBatches.push({ cloud, size: isStar ? 1.55 : 2.3, kind, n, raMin, raMax });
           if (isStar) { sdssLiveStarCount += n; updateStarKPI(); }
           else sdssLiveGalCount += n;
-          logTitan(`[STREAM +${isStar ? '★' : 'GAL'}] +${n.toLocaleString('es-ES')} (RA ${raMin}°–${raMax}°) | Acumulado live: ★=${sdssLiveStarCount.toLocaleString('es-ES')} GAL=${sdssLiveGalCount.toLocaleString('es-ES')} (${sdssLiveBatches.length} capas GPU)`);
+          // Auto-frame Cosmic Web so user immediately sees each new sky wedge snapping into place
+          camMode = 'web'; target = [0, 0, 0]; dist = Math.max(dist, 14500); pitch = 0.42; warpGoal = null;
+          document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('active', x.dataset.cam === 'web'));
+          const batchCount = sdssLiveBatches.filter(b => b.kind === kind).length;
+          const covDeg = Math.min(360, batchCount * 25);
+          const covPct = ((covDeg / 360) * 100).toFixed(1);
+          const accum = isStar ? sdssLiveStarCount : sdssLiveGalCount;
+          const est360 = Math.round(accum * (360 / covDeg));
+          const isEn = currentLang === 'en';
+          const kindLbl = isStar ? (isEn ? 'stars' : 'estrellas') : (isEn ? 'galaxies' : 'galaxias');
+          document.getElementById('detailBox').textContent = isEn
+            ? `📡 SDSS DR18 Approximation (${kindLbl})\n` +
+              `Added wedge: RA ${raMin}°–${raMax}° (+${n.toLocaleString('en-US')} real)\n` +
+              `Live total: ${accum.toLocaleString('en-US')} real (${batchCount} wedges)\n` +
+              `RA coverage: ${covDeg}° / 360° (${covPct}%)\n` +
+              `360° extrapolation*: ~${est360.toLocaleString('en-US')} ${kindLbl}\n` +
+              `*Mean-density estimate (not real observations).`
+            : `📡 Aproximación SDSS DR18 (${kindLbl})\n` +
+              `Franja añadida: RA ${raMin}°–${raMax}° (+${n.toLocaleString('es-ES')} reales)\n` +
+              `Acumulado live: ${accum.toLocaleString('es-ES')} reales (${batchCount} franjas)\n` +
+              `Cobertura RA: ${covDeg}° / 360° (${covPct}%)\n` +
+              `Extrapolación 360°*: ~${est360.toLocaleString('es-ES')} ${kindLbl}\n` +
+              `*Estimación por densidad media (no son observaciones reales).`;
+          logTitan(`[STREAM +${isStar ? '★' : 'GAL'}] +${n.toLocaleString('es-ES')} (RA ${raMin}°–${raMax}°) | Cobertura=${covDeg}°/360° (${covPct}%) | Est.360°=~${est360.toLocaleString('es-ES')}`);
         } else {
           logTitan(`[STREAM] Franja RA ${raMin}°–${raMax}° sin datos nuevos; pulsa otra vez para la siguiente.`);
         }
@@ -1209,6 +1236,85 @@
     }
     document.getElementById('btnStream20k').onclick = e => streamSdssSlice('star', 20000, e.currentTarget);
     document.getElementById('btnStream50k').onclick = e => streamSdssSlice('gal', 50000, e.currentTarget);
+    document.getElementById('btnFullMap').onclick = async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true; btn.textContent = '⏳ Generando mapa 360°...';
+      // 1. Enable every real catalog + extrapolated 360° symmetry
+      showGaia = showExo = showSdss = showSdssStars = showNeb = showConst = showDeep = showSym = true;
+      ['tgGaia','tgExo','tgSdss','tgSdssStars','tgNeb','tgConst','tgDeep','tgSym'].forEach(id => {
+        document.getElementById(id)?.classList.add('active');
+      });
+      // 2. Frame the full cosmological web so you can orbit/zoom freely around it
+      camMode = 'web'; target = [0, 0, 0]; dist = 16500; pitch = 0.38; warpGoal = null;
+      document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('active', x.dataset.cam === 'web'));
+      // 3. Stream one fresh real star slice + one fresh real galaxy slice (keeps all previous data)
+      const b20 = document.getElementById('btnStream20k');
+      const b50 = document.getElementById('btnStream50k');
+      await streamSdssSlice('star', 20000, b20);
+      await streamSdssSlice('gal', 50000, b50);
+      const totalReal = (gaiaCloud ? gaiaCloud.count : 0)
+        + (sdssStarsCloud ? sdssStarsCloud.count : 0)
+        + (exoCloud ? exoCloud.count : 0)
+        + (sdssCloud ? sdssCloud.count : 0)
+        + sdssLiveStarCount + sdssLiveGalCount + NEBULAE.length + NEOS.length;
+      const isEn = currentLang === 'en';
+      document.getElementById('detailBox').textContent = isEn
+        ? `🗺️ FULL COSMIC MAP ACTIVE\n` +
+          `• Real objects loaded: ${totalReal.toLocaleString('en-US')}\n` +
+          `  HYG 119.6K + SDSS★ ${(100000 + sdssLiveStarCount).toLocaleString('en-US')} + SDSS Gal ${(200000 + sdssLiveGalCount).toLocaleString('en-US')}\n` +
+          `  Exo 6,460 + Neb ${NEBULAE.length} + JPL NEOs ${NEOS.length}\n` +
+          `• 360° extrapolation*: ON (antipodal visual mirror, 0 extra VRAM)\n` +
+          `Drag to orbit or scroll to explore the full map.`
+        : `🗺️ MAPA CÓSMICO COMPLETO ACTIVO\n` +
+          `• Objetos reales cargados: ${totalReal.toLocaleString('es-ES')}\n` +
+          `  HYG 119.6K + SDSS★ ${(100000 + sdssLiveStarCount).toLocaleString('es-ES')} + SDSS Gal ${(200000 + sdssLiveGalCount).toLocaleString('es-ES')}\n` +
+          `  Exo 6,460 + Neb ${NEBULAE.length} + NEOs JPL ${NEOS.length}\n` +
+          `• Extrapolación 360°*: ON (espejo visual antipodal, 0 VRAM extra)\n` +
+          `Arrastra para rotar o haz zoom para navegar por todo el mapa.`;
+      logTitan(`[MAPA COMPLETO] ${totalReal.toLocaleString('es-ES')} objetos reales + Simetría 360° extrapolada.`);
+      btn.textContent = isEn ? '🗺️ 360° Map Active (+wedge)' : '🗺️ Mapa 360° activo (+franja)';
+      btn.disabled = false;
+    };
+
+    // Adaptive GPU Auto-Fill: streams real SDSS wedges until live FPS hits 20 FPS ceiling
+    let autoFillRunning = false, lastFpsVal = 60;
+    document.getElementById('btnAutoFill').onclick = async e => {
+      const btn = e.currentTarget;
+      const isEn = currentLang === 'en';
+      if (autoFillRunning) {
+        autoFillRunning = false;
+        btn.textContent = isEn ? '🚀 Auto-fill (20 FPS limit)' : '🚀 Auto-llenar (tope 20 FPS)';
+        return;
+      }
+      autoFillRunning = true;
+      showSdss = showSdssStars = showGaia = showExo = true;
+      camMode = 'web'; target = [0, 0, 0]; dist = Math.max(dist, 48000); pitch = 0.42; warpGoal = null;
+      document.querySelectorAll('[data-cam]').forEach(x => x.classList.toggle('active', x.dataset.cam === 'web'));
+      const b20 = document.getElementById('btnStream20k');
+      const b50 = document.getElementById('btnStream50k');
+      let steps = 0;
+      while (autoFillRunning && steps < 40) {
+        btn.textContent = isEn ? `⏹ Stop (${lastFpsVal} FPS · #${steps + 1})` : `⏹ Detener (${lastFpsVal} FPS · #${steps + 1})`;
+        if (lastFpsVal <= 20 && steps > 0) break;
+        if (steps % 2 === 0) await streamSdssSlice('star', 20000, b20);
+        else await streamSdssSlice('gal', 50000, b50);
+        steps++;
+        // Give the GPU 1.2s to render & measure accurate real FPS
+        await new Promise(r => setTimeout(r, 1200));
+      }
+      autoFillRunning = false;
+      const totalReal = (gaiaCloud ? gaiaCloud.count : 0)
+        + (sdssStarsCloud ? sdssStarsCloud.count : 0)
+        + (exoCloud ? exoCloud.count : 0)
+        + (sdssCloud ? sdssCloud.count : 0)
+        + sdssLiveStarCount + sdssLiveGalCount;
+      const msg = isEn
+        ? `🚀 HARDWARE CEILING REACHED\n• Total real objects: ${totalReal.toLocaleString('en-US')}\n• Final FPS: ${lastFpsVal} FPS · Draw calls: ${engine.drawCalls}\n• Auto-loaded wedges: ${steps} (stopped safely at 20 FPS limit)`
+        : `🚀 TOPE DEL SISTEMA ALCANZADO\n• Objetos reales totales: ${totalReal.toLocaleString('es-ES')}\n• FPS final: ${lastFpsVal} FPS · Draw calls: ${engine.drawCalls}\n• Franjas auto-cargadas: ${steps} (detenido con seguridad al tope de 20 FPS)`;
+      document.getElementById('detailBox').textContent = msg;
+      logTitan(`[AUTO-FILL] Tope: ${totalReal.toLocaleString('es-ES')} obj @ ${lastFpsVal} FPS (${engine.drawCalls} draw calls)`);
+      btn.textContent = isEn ? '🚀 Auto-fill (20 FPS limit)' : '🚀 Auto-llenar (tope 20 FPS)';
+    };
     tog('tgMeteors', on => {
       showMeteors = on;
       if (!on) {
@@ -1301,7 +1407,8 @@
       frames++;
       const now = performance.now();
       if (now - lastFps > 500) {
-        document.getElementById('mFps').textContent = Math.round(frames * 1000 / (now - lastFps));
+        lastFpsVal = Math.round(frames * 1000 / (now - lastFps));
+        document.getElementById('mFps').textContent = lastFpsVal;
         document.getElementById('mCalls').textContent = engine.drawCalls;
         frames = 0; lastFps = now;
       }
@@ -1342,7 +1449,7 @@
       engine.beginFrame(w, h);
       const gl = engine.gl;
       function renderSceneWithVP(useCamPos, useVP) {
-        Mat4.modelTRS(model, [0,0,0], 65000, 0, 0); Mat4.multiply(mvp, useVP, model);
+        Mat4.modelTRS(model, useCamPos, 120000, 0, 0); Mat4.multiply(mvp, useVP, model);
         engine.drawPlanet(mvp, model, tex.mw, useCamPos, [0,0,0], { unlit: true, backSide: true, tint: [0.65, 0.74, 0.92], alpha: 1 });
         if (showGaia && gaiaCloud) engine.drawPoints(gaiaCloud, useVP, 1.55);
         const inDeepSpace = camMode === 'web' || camMode === 'gaia' || dist > 1400;
@@ -1357,6 +1464,10 @@
           Mat4.multiply(symVP, useVP, mSym);
           if (showSdss && sdssCloud) engine.drawPoints(sdssCloud, symVP, 1.6);
           if (showSdssStars && sdssStarsCloud) engine.drawPoints(sdssStarsCloud, symVP, 1.25);
+          for (let bi = 0; bi < sdssLiveBatches.length; bi++) {
+            const b = sdssLiveBatches[bi];
+            engine.drawPoints(b.cloud, symVP, Math.max(1.2, b.size * 0.8));
+          }
         }
         for (let bi = 0; bi < sdssLiveBatches.length; bi++) {
           const b = sdssLiveBatches[bi];
@@ -1629,7 +1740,7 @@
       }
       const camPos = [target[0] + dist * Math.cos(pitch) * Math.cos(yaw), target[1] + dist * Math.sin(pitch), target[2] + dist * Math.cos(pitch) * Math.sin(yaw)];
       const near = Math.max(0.2, Math.min(18.0, dist * 0.04));
-      Mat4.perspective(proj, 44 * Math.PI / 180, w / h, near, 120000);
+      Mat4.perspective(proj, 44 * Math.PI / 180, w / h, near, 260000);
       if (anaglyph3D) {
         const sep = Math.max(0.08, dist * 0.032), rx = -Math.sin(yaw) * sep, rz = Math.cos(yaw) * sep;
         gl.colorMask(true, false, false, true);

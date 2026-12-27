@@ -39,6 +39,9 @@ export const I18N_ES = {
   tgSdssStars: '✨ Estrellas SDSS (100K)',
   tgMeteors: '🌠 Lluvias',
   btnBolide: '🔥 Bólido',
+  tgSym: '🔮 Simetría 360° (extrapolada)',
+  btnFullMap: '🗺️ Cargar Mapa Cósmico Completo',
+  btnAutoFill: '🚀 Auto-llenar (tope 20 FPS)',
   secShowers: 'Lluvias de Estrellas (Radiante J2000)',
   sh0: 'Perseidas', sh1: 'Gemínidas', sh2: 'Leónidas', sh3: 'Cuadrántidas',
   secSolar: 'Filtros Telescopio Solar',
@@ -93,6 +96,9 @@ export const I18N_EN = {
   tgSdssStars: '✨ SDSS Stars (100K)',
   tgMeteors: '🌠 Showers',
   btnBolide: '🔥 Bolide',
+  tgSym: '🔮 360° Symmetry (extrapolated)',
+  btnFullMap: '🗺️ Load Full Cosmic Map',
+  btnAutoFill: '🚀 Auto-fill (20 FPS limit)',
   secShowers: 'Meteor Showers (J2000 Radiant)',
   sh0: 'Perseids', sh1: 'Geminids', sh2: 'Leonids', sh3: 'Quadrantids',
   secSolar: 'Solar Telescope Filters',
@@ -159,6 +165,9 @@ export function applyTitanLang(lang) {
   set('#tgSdssStars', t.tgSdssStars);
   set('#tgMeteors', t.tgMeteors);
   set('#btnBolide', t.btnBolide);
+  set('#tgSym', t.tgSym);
+  set('#btnFullMap', t.btnFullMap);
+  set('#btnAutoFill', t.btnAutoFill);
 
   set('[data-shower="0"]', t.sh0);
   set('[data-shower="1"]', t.sh1);
