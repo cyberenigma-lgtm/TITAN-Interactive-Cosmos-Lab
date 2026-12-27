@@ -218,11 +218,11 @@ export class TitanGL2 {
          vec3 L = normalize(uSunPos - vWorld);
          vec3 V = normalize(uCamPos - vWorld);
          float diff = max(0.0, dot(N, L));
-         float amb = 0.20;
+         float amb = 0.12;
          vec3 H = normalize(L + V);
-         float spec = pow(max(0.0, dot(N, H)), 24.0) * 0.22;
+         float spec = pow(max(0.0, dot(N, H)), 48.0) * 0.08;
          float rim = pow(1.0 - max(0.0, dot(N, V)), 3.0);
-         vec3 col = tex * (amb + diff * 1.18) + vec3(0.45, 0.72, 1.0) * spec + uAtmo * rim * (0.35 + diff * 0.85);
+         vec3 col = tex * (amb + diff * 0.94) + vec3(0.55, 0.76, 1.0) * spec * diff + uAtmo * rim * (0.28 + diff * 0.75);
          oCol = vec4(col, outA);
        }`
     );
@@ -387,7 +387,7 @@ export class TitanGL2 {
     const bc = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bc); gl.bufferData(gl.ARRAY_BUFFER, colArr, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    return { vao, count: posArr.length / 3 };
+    return { vao, bp, bc, count: posArr.length / 3 };
   }
 
   /* Zero-copy TitanPoint16 loader (16 B/star: f32 x,y,z + u8 r,g,b,kind) */
@@ -475,7 +475,7 @@ export class TitanGL2 {
     const bp = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.bufferData(gl.ARRAY_BUFFER, posArr, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    return { vao, count: posArr.length / 3 };
+    return { vao, bp, bc, count: posArr.length / 3 };
   }
 
   updateDynamicLine(line, posArr, count) {
