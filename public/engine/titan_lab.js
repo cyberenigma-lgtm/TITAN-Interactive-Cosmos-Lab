@@ -87,7 +87,7 @@ export class NBodyLab {
     for (let i = 0; i < B.length; i++) {
       K += 0.5 * B[i].m * (B[i].vx * B[i].vx + B[i].vy * B[i].vy);
       for (let j = i + 1; j < B.length; j++) {
-        U -= this.G * B[i].m * B[j].m / Math.sqrt((B[j].x-B[i].x)**2 + (B[j].y-B[i].y)**2 + 1e-4);
+        U -= this.G * B[i].m * B[j].m / Math.sqrt((B[j].x - B[i].x) ** 2 + (B[j].y - B[i].y) ** 2 + 1e-4);
       }
     }
     return K + U;
@@ -117,11 +117,11 @@ export class NBodyLab {
       if (b.trail.length > 1) {
         ctx.strokeStyle = b.col; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.4 * dpr;
         ctx.beginPath();
-        b.trail.forEach((p, idx) => idx ? ctx.lineTo(cx + p[0]*sc, cy + p[1]*sc) : ctx.moveTo(cx + p[0]*sc, cy + p[1]*sc));
+        b.trail.forEach((p, idx) => idx ? ctx.lineTo(cx + p[0] * sc, cy + p[1] * sc) : ctx.moveTo(cx + p[0] * sc, cy + p[1] * sc));
         ctx.stroke(); ctx.globalAlpha = 1;
       }
       ctx.fillStyle = b.col;
-      ctx.beginPath(); ctx.arc(cx + b.x*sc, cy + b.y*sc, (b.m >= 1 ? 6 : 3.5) * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + b.x * sc, cy + b.y * sc, (b.m >= 1 ? 6 : 3.5) * dpr, 0, Math.PI * 2); ctx.fill();
     }
   }
 }
@@ -135,19 +135,37 @@ export function escapeVelKmS(massKg, radiusMeters) {
   return Math.sqrt((2 * G * massKg) / radiusMeters) / 1000;
 }
 
-/* Interactive Black Hole Accretion & Tidal Disruption Sandbox (Paczynski-Wiita potential) */
+/* Interactive Black Hole Accretion, Tidal Disruption & Binary Merger Sandbox */
 export class BlackHoleLab {
   constructor() { this.reset(); }
-  reset() {
-    this.mass = 10.0;        // Solar masses
+  reset(baseMass = 10.0) {
+    this.mass = baseMass;    // Solar masses
     this.consumed = 0.0;     // Total accreted solar masses
     this.mdot = 0.0;         // Recent accretion rate
     this.jetPower = 0.0;     // Relativistic jet intensity [0..1]
     this.particles = [];
     this.flares = [];
+    this.companion = null;   // Binary inspiraling companion BH
+    this.gwWaves = [];       // Expanding gravitational-wave ripple radii [0..1]
+    this.lastMerger = null;  // Summary of most recent BH merger
+    this.mergerFlash = 0.0;
   }
   get rsVisual() {
-    return 14 + Math.sqrt(this.mass) * 3.1; // Visual event horizon radius (px @ dpr=1)
+    return 14 + Math.min(28, Math.sqrt(Math.max(1, this.mass)) * 2.2);
+  }
+  spawnBinaryMerger(ratio = 0.65) {
+    const m2 = Math.max(2.0, this.mass * ratio);
+    this.companion = {
+      mass: m2,
+      ratio,
+      sep: Math.max(88, this.rsVisual * 3.8),
+      ang: Math.random() * Math.PI * 2,
+      omega: 1.05,
+      x: 0, y: 0,
+      m1Start: this.mass,
+      m2Start: m2
+    };
+    this.injectMatter(Math.max(3.0, this.mass * 0.25), 56);
   }
   injectMatter(amountSolar = 2.0, count = 48) {
     const perP = amountSolar / count;
@@ -157,7 +175,7 @@ export class BlackHoleLab {
       const a = baseAng + (Math.random() - 0.5) * 0.45;
       const x = Math.cos(a) * r, y = Math.sin(a) * r;
       // Slightly sub-circular tangential velocity so matter spirals inward cleanly
-      const vCirc = Math.sqrt((this.mass * 190) / Math.max(20, r - this.rsVisual * 0.65));
+      const vCirc = Math.sqrt((Math.min(400, this.mass) * 190) / Math.max(20, r - this.rsVisual * 0.65));
       const v = vCirc * (0.72 + Math.random() * 0.16);
       this.particles.push({
         x, y,
@@ -171,7 +189,45 @@ export class BlackHoleLab {
   step(dt = 0.035) {
     const rs = this.rsVisual;
     const G = 190;
+    const mEff = Math.min(400, this.mass);
     let eatenThisStep = 0;
+    let stateLbl = this.particles.length > 0 ? 'Acreción activa' : (this.consumed > 0 ? 'Post-evento (estable)' : 'Inactivo');
+
+    // Binary Black Hole Inspiral (gravitational-wave orbital decay & chirp!)
+    if (this.companion) {
+      const c = this.companion;
+      const rs2 = 10 + Math.min(20, Math.sqrt(Math.max(1, c.mass)) * 1.8);
+      const shrink = 1.0 + (2600 / Math.max(180, c.sep * c.sep));
+      c.sep -= dt * 11.5 * shrink;
+      c.omega = 1.2 + Math.pow(95 / Math.max(16, c.sep), 1.45) * 1.6;
+      c.ang += c.omega * dt;
+      c.x = Math.cos(c.ang) * c.sep;
+      c.y = Math.sin(c.ang) * c.sep;
+      stateLbl = `Danza binaria (inspiral) · sep=${c.sep.toFixed(1)}`;
+      if (Math.random() < 0.08) this.gwWaves.push({ r: 0.02, life: 0.65 });
+      if (c.sep <= rs + rs2 * 0.65) {
+        const total = this.mass + c.mass;
+        const gwMass = total * 0.05; // ~5% radiated as gravitational waves (LIGO-like)
+        const finalMass = total - gwMass;
+        this.lastMerger = {
+          m1: c.m1Start,
+          m2: c.m2Start,
+          finalMass,
+          gwMass,
+          gwJoules: gwMass * 1.9885e30 * 8.98755e16,
+          rsFinalKm: schwarzschildKm(finalMass),
+          peakFreqHz: c.omega / (2 * Math.PI)
+        };
+        this.mass = finalMass;
+        this.consumed += c.mass * 0.95;
+        this.jetPower = 1.0;
+        this.mergerFlash = 1.0;
+        this.gwWaves.push({ r: 0.02, life: 1.0 }, { r: 0.14, life: 0.92 }, { r: 0.26, life: 0.82 });
+        this.companion = null;
+        stateLbl = 'FUSIÓN COMPLETA · Onda gravitacional emitida';
+      }
+    }
+
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       const r = Math.hypot(p.x, p.y);
@@ -183,25 +239,42 @@ export class BlackHoleLab {
         this.particles.splice(i, 1);
         continue;
       }
-      // Paczynski-Wiita pseudo-Newtonian acceleration: F ~ GM / (r - r_s)^2
+      // Primary BH Paczynski-Wiita acceleration
       const eff = Math.max(4.5, r - rs * 0.65);
-      const aMag = (G * this.mass) / (eff * eff);
+      const aMag = (G * mEff) / (eff * eff);
       p.vx -= (p.x / r) * aMag * dt;
       p.vy -= (p.y / r) * aMag * dt;
-      // Mild viscous drag inside accretion zone (< 3.5 r_s)
-      if (r < rs * 3.5) {
-        p.vx *= 0.996;
-        p.vy *= 0.996;
+      // Companion BH gravitational dance perturbation!
+      if (this.companion) {
+        const dx = this.companion.x - p.x, dy = this.companion.y - p.y;
+        const rc = Math.hypot(dx, dy);
+        if (rc < 14) {
+          this.companion.mass += p.m;
+          this.consumed += p.m;
+          this.flares.push({ x: this.companion.x, y: this.companion.y, life: 0.9 });
+          this.particles.splice(i, 1);
+          continue;
+        }
+        const a2 = (G * Math.min(250, this.companion.mass)) / Math.max(30, rc * rc);
+        p.vx += (dx / rc) * a2 * dt;
+        p.vy += (dy / rc) * a2 * dt;
       }
+      if (r < rs * 3.5) { p.vx *= 0.996; p.vy *= 0.996; }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.heat = Math.max(0, Math.min(1, 1 - (r - rs) / (rs * 3.2)));
     }
     this.mdot = this.mdot * 0.92 + (eatenThisStep / dt) * 0.08;
-    this.jetPower = Math.min(1, this.jetPower * 0.94 + Math.min(0.4, eatenThisStep * 0.9));
+    this.jetPower = Math.min(1, this.jetPower * 0.95 + Math.min(0.4, eatenThisStep * 0.9));
+    this.mergerFlash = Math.max(0, this.mergerFlash - dt * 1.4);
     for (let i = this.flares.length - 1; i >= 0; i--) {
       this.flares[i].life -= dt * 2.2;
       if (this.flares[i].life <= 0) this.flares.splice(i, 1);
+    }
+    for (let i = this.gwWaves.length - 1; i >= 0; i--) {
+      this.gwWaves[i].r += dt * 0.42;
+      this.gwWaves[i].life -= dt * 0.42;
+      if (this.gwWaves[i].life <= 0 || this.gwWaves[i].r > 1.8) this.gwWaves.splice(i, 1);
     }
     return {
       mass: this.mass,
@@ -209,16 +282,40 @@ export class BlackHoleLab {
       consumed: this.consumed,
       orbiting: this.particles.length,
       mdot: this.mdot,
-      state: this.particles.length > 0 ? 'Acreción activa' : (this.consumed > 0 ? 'Post-evento (estable)' : 'Inactivo')
+      companion: this.companion,
+      lastMerger: this.lastMerger,
+      gwCount: this.gwWaves.length,
+      state: stateLbl
     };
   }
-  render(canvas) {
+  render(canvas, radarPts = null) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = canvas.width = Math.floor((canvas.clientWidth || 380) * dpr);
     const h = canvas.height = Math.floor((canvas.clientHeight || 190) * dpr);
     ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, w, h);
     const cx = w * 0.5, cy = h * 0.5, rs = this.rsVisual * dpr;
+
+    // Live 3D viewport stars mirrored onto the BH radar (so you see the real matter spiraling in!)
+    if (radarPts && radarPts.length) {
+      // Subtle radar capture ring
+      ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 1 * dpr; ctx.setLineDash([3 * dpr, 3 * dpr]);
+      ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h) * 0.24, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      for (let i = 0; i < radarPts.length; i++) {
+        const rp = radarPts[i];
+        const px = cx + rp.dx * dpr, py = cy + rp.dz * dpr;
+        if (px < 0 || px > w || py < 0 || py > h) continue;
+        ctx.fillStyle = `rgba(${Math.round(rp.r * 255)},${Math.round(rp.g * 255)},${Math.round(rp.b * 255)},0.85)`;
+        ctx.fillRect(px, py, 1.8 * dpr, 1.8 * dpr);
+      }
+    }
+
+    // Gravitational-wave ripples
+    for (const gw of this.gwWaves) {
+      ctx.strokeStyle = `rgba(125,211,252,${gw.life * 0.65})`;
+      ctx.lineWidth = (1.5 + gw.life * 1.5) * dpr;
+      ctx.beginPath(); ctx.arc(cx, cy, gw.r * Math.min(w, h) * 0.72, 0, Math.PI * 2); ctx.stroke();
+    }
 
     // Relativistic polar jets proportional to accretion power
     if (this.jetPower > 0.02) {
@@ -235,7 +332,7 @@ export class BlackHoleLab {
     ctx.strokeStyle = 'rgba(251,191,36,0.22)'; ctx.lineWidth = 1 * dpr; ctx.setLineDash([4 * dpr, 4 * dpr]);
     ctx.beginPath(); ctx.arc(cx, cy, rs * 2.8, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
 
-    // Accretion particles (color shifts cool cyan -> incandescent gold -> crimson as heated)
+    // Accretion particles
     for (const p of this.particles) {
       const px = cx + p.x * dpr, py = cy + p.y * dpr;
       const rCol = Math.round(125 + 130 * p.heat);
@@ -245,15 +342,25 @@ export class BlackHoleLab {
       ctx.beginPath(); ctx.arc(px, py, (2.2 + p.heat * 1.4) * dpr, 0, Math.PI * 2); ctx.fill();
     }
 
+    // Companion dancing black hole
+    if (this.companion) {
+      const bx = cx + this.companion.x * dpr, by = cy + this.companion.y * dpr;
+      const rs2 = (10 + Math.min(20, Math.sqrt(Math.max(1, this.companion.mass)) * 1.8)) * dpr;
+      ctx.strokeStyle = 'rgba(168,85,247,0.75)'; ctx.lineWidth = 2 * dpr;
+      ctx.beginPath(); ctx.arc(bx, by, rs2 * 1.18, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#000000';
+      ctx.beginPath(); ctx.arc(bx, by, rs2, 0, Math.PI * 2); ctx.fill();
+    }
+
     // Horizon flash flares
     for (const f of this.flares) {
       ctx.fillStyle = `rgba(255,244,210,${f.life})`;
       ctx.beginPath(); ctx.arc(cx + f.x * dpr, cy + f.y * dpr, (4 + (1 - f.life) * 8) * dpr, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Photon ring + growing black hole shadow
+    // Photon ring + growing primary black hole shadow
     const pr = ctx.createRadialGradient(cx, cy, rs * 0.9, cx, cy, rs * 1.55);
-    pr.addColorStop(0, 'rgba(255,190,90,0.85)');
+    pr.addColorStop(0, this.mergerFlash > 0.05 ? `rgba(255,255,240,${0.95})` : 'rgba(255,190,90,0.85)');
     pr.addColorStop(0.35, 'rgba(245,158,11,0.35)');
     pr.addColorStop(1, 'rgba(245,158,11,0)');
     ctx.fillStyle = pr; ctx.beginPath(); ctx.arc(cx, cy, rs * 1.55, 0, Math.PI * 2); ctx.fill();

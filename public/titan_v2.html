@@ -223,15 +223,26 @@
       <div id="bhRsOut" style="font-family:'JetBrains Mono',monospace;font-size:9.5px;color:#38bdf8;margin-top:4px;">r_s = 12,728,507 km (Sagitario A*)</div>
     </div>
     <div style="border-top:1px dashed #334155;margin-top:8px;padding-top:7px;font-size:9.5px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <strong style="color:#f59e0b;">🕳️ Acreción / Disrupción de Marea (TDE)</strong>
-        <div style="display:flex;gap:4px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:4px;">
+        <strong style="color:#f59e0b;">🕳️ Acreción / Fusión (TDE)</strong>
+        <div style="display:flex;gap:3px;">
           <button class="btn" id="btnBhFeed" style="padding:2px 6px;font-size:9px;border-color:#f59e0b;color:#fde68a;">☄️ +Materia</button>
-          <button class="btn" id="btnBhReset" style="padding:2px 6px;font-size:9px;">Reset</button>
+          <button class="btn" id="btnBhMerge" style="padding:2px 5px;font-size:8.5px;border-color:#a855f7;color:#e9d5ff;">🌀 +BH</button>
+          <button class="btn" id="btnBhEqual" style="padding:2px 5px;font-size:8.5px;border-color:#38bdf8;color:#bae6fd;" title="Fusión simétrica de igual masa (M₁ = M₂)">⚖️ 1:1</button>
+          <button class="btn" id="btnBhReset" style="padding:2px 5px;font-size:8.5px;">Reset</button>
         </div>
       </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:9px;">
+        <span style="color:#94a3b8;">Agujero negro activo:</span>
+        <select id="bhSelect" style="flex:1;background:#020617;border:1px solid #334155;color:#fde68a;border-radius:4px;padding:2px 5px;font-size:9.5px;">
+          <option value="Sagitario A*">Sagitario A* (4.31×10⁶ M☉)</option>
+          <option value="Gaia BH1">Gaia BH1 (9.62 M☉)</option>
+          <option value="Cygnus X-1">Cygnus X-1 (21.2 M☉)</option>
+          <option value="M87* (Virgo A)">M87* (6.5×10⁹ M☉)</option>
+        </select>
+      </div>
       <canvas id="bhCanvas" style="width:100%;height:185px;border-radius:6px;border:1px solid #334155;display:block;"></canvas>
-      <div id="bhSimOut" style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#fde68a;margin-top:3px;">M=10.0 M☉ · r_s=29.5 km · Inactivo</div>
+      <div id="bhSimOut" style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#fde68a;margin-top:3px;line-height:1.45;">M=10.0 M☉ · r_s=29.5 km · Inactivo</div>
     </div>
     <div style="border-top:1px dashed #334155;margin-top:8px;padding-top:7px;font-size:9.5px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
@@ -288,6 +299,7 @@
       logTitan(`[LANG] Switched UI to ${currentLang.toUpperCase()}`);
     };
 
+    let bhRadarPts = [];
     const nbody = new NBodyLab();
     const bhLab = new BlackHoleLab();
     const impLab = new ImpactLab();
@@ -378,8 +390,35 @@
       document.getElementById('labosModal').style.display = 'none';
     };
     document.getElementById('btnResetNBody').onclick = () => nbody.reset();
-    document.getElementById('btnBhFeed').onclick = () => { bhLab.injectMatter(2.5, 52); logTitan('[TDE LAB] +2.5 M☉ de materia lanzada al agujero negro'); };
-    document.getElementById('btnBhReset').onclick = () => { bhLab.reset(); logTitan('[TDE LAB] Agujero negro reiniciado a 10.0 M☉'); };
+    let activeBHName = 'Sagitario A*';
+    const getActiveBH = () => DEEP.find(x => x.name === activeBHName && x.kind === 'BH') || sgrA;
+    document.getElementById('bhSelect').onchange = e => {
+      activeBHName = e.target.value;
+      const bh = getActiveBH();
+      bhLab.reset();
+      startWarp(bh.pos, bh.r * 5.2);
+      document.getElementById('detailBox').textContent = `${bh.name}\nRA ${bh.ra}° | Dec ${bh.dec}°\n${bh.real}`;
+      logTitan(`[TDE LAB] Enfocando ${bh.name} (${bh.real})`);
+    };
+    document.getElementById('btnBhFeed').onclick = () => {
+      const bh = getActiveBH();
+      bhLab.injectMatter(2.5, 52);
+      startWarp(bh.pos, bh.r * 5.2);
+      logTitan(`[TDE LAB] +2.5 M☉ de materia lanzada a ${bh.name}`);
+    };
+    document.getElementById('btnBhMerge').onclick = () => {
+      const bh = getActiveBH();
+      bhLab.spawnBinaryMerger(0.75);
+      startWarp(bh.pos, bh.r * 6.5);
+      logTitan(`[BH FUSIÓN] Danza binaria iniciada en ${bh.name} (q=0.75) — espiral de ondas gravitacionales activa`);
+    };
+    document.getElementById('btnBhEqual').onclick = () => {
+      const bh = getActiveBH();
+      bhLab.spawnBinaryMerger(1.0);
+      startWarp(bh.pos, bh.r * 6.8);
+      logTitan(`[BH 1:1] Fusión simétrica de IGUAL MASA (${bhLab.mass.toFixed(1)} + ${bhLab.mass.toFixed(1)} M☉) — baile cósmico en curso`);
+    };
+    document.getElementById('btnBhReset').onclick = () => { bhLab.reset(); resetMilkyWay(); bhRadarPts = []; updateStarKPI(); logTitan(`[TDE LAB] ${activeBHName} reiniciado a 10.0 M☉ (Vía Láctea restaurada)`); };
     const syncImpUI = () => {
       impLab.diam = parseFloat(document.getElementById('impDiam').value);
       impLab.vel = parseFloat(document.getElementById('impVel').value);
@@ -720,8 +759,16 @@
         pos[i*3+2] = sgrA.pos[2] + lz;
         col[i*3] = cr; col[i*3+1] = cg; col[i*3+2] = cb;
       }
-      return engine.createPointCloud(pos, col);
+      return { pos, col, origPos: new Float32Array(pos), origCol: new Float32Array(col), alive: new Uint8Array(N).fill(1), eaten: 0, cloud: null, count: N };
     })();
+    mwData.cloud = engine.updateDynamicPoints(null, mwData.pos, mwData.col, mwData.count);
+    function resetMilkyWay() {
+      mwData.pos.set(mwData.origPos);
+      mwData.col.set(mwData.origCol);
+      mwData.alive.fill(1);
+      mwData.eaten = 0;
+      mwData.cloud = engine.updateDynamicPoints(mwData.cloud, mwData.pos, mwData.col, mwData.count);
+    }
     // Large-scale Cosmic Web filament network beyond Local Group (1 single draw call)
     const webLine = (() => {
       const nodes = [];
@@ -1150,7 +1197,8 @@
       logTitan(`[SIMETRÍA] Extrapolación visual 360° ${on ? 'ON (no real)' : 'OFF (solo datos reales)'}`);
     });
     const updateStarKPI = () => {
-      const total = (gaiaCloud ? gaiaCloud.count : 0) + (sdssStarsCloud ? sdssStarsCloud.count : 0) + sdssLiveStarCount;
+      const eaten = (typeof mwData !== 'undefined' && mwData.eaten) ? mwData.eaten : 0;
+      const total = Math.max(0, (gaiaCloud ? gaiaCloud.count : 0) + (sdssStarsCloud ? sdssStarsCloud.count : 0) + sdssLiveStarCount - eaten);
       document.getElementById('mStars').textContent = total.toLocaleString('es-ES');
     };
     async function streamSdssSlice(kind, count, btn) {
@@ -1415,7 +1463,10 @@
       if (playing) {
         simDay = (simDay + 0.025 * simSpeed) % 60;
         document.getElementById('daySlider').value = simDay.toFixed(2);
-        document.getElementById('dayLbl').textContent = `+${simDay.toFixed(1)} d`;
+        const simUtc = new Date(Date.now() + simDay * 86400000);
+        document.getElementById('dayLbl').textContent = simDay < 0.1
+          ? simUtc.toISOString().slice(11, 19) + 'Z'
+          : `+${simDay.toFixed(1)} d`;
       }
 
       if (warpGoal) {
@@ -1434,15 +1485,49 @@
         impLab.step(0.016);
       }
       if (labOpen) impLab.render(document.getElementById('impactCanvas'));
-      // Step live BlackHoleLab ALWAYS (even if LabOS is closed) so 3D accretion plays in main viewport!
-      if (bhLab.particles.length > 0 || bhLab.jetPower > 0.01) {
+      // Step live BlackHoleLab ALWAYS (even if LabOS is closed) so 3D accretion & merger play in main viewport!
+      if (bhLab.particles.length > 0 || bhLab.jetPower > 0.01 || bhLab.companion || bhLab.gwWaves.length > 0) {
         const bhs = bhLab.step(0.035);
         const simEl = document.getElementById('bhSimOut');
-        if (simEl) simEl.textContent = `M=${bhs.mass.toFixed(2)} M☉ · r_s=${bhs.rsKm.toFixed(1)} km · Comida=${bhs.consumed.toFixed(2)} M☉ · n=${bhs.orbiting} · ${bhs.state}`;
-        if (labOpen) bhLab.render(document.getElementById('bhCanvas'));
+        if (simEl) {
+          let txt = `[${activeBHName}] M=${bhs.mass.toFixed(2)} M☉ · r_s=${bhs.rsKm.toFixed(1)} km · Comida=${bhs.consumed.toFixed(2)} M☉ · n=${bhs.orbiting} · ${bhs.state}`;
+          if (bhs.companion) {
+            txt += `\n• Danza binaria: M₂=${bhs.companion.mass.toFixed(2)} M☉ · f_orb=${(bhs.companion.omega/(2*Math.PI)).toFixed(2)} Hz`;
+          }
+          if (bhs.lastMerger) {
+            const lm = bhs.lastMerger;
+            const qStr = (Math.min(lm.m1, lm.m2) / Math.max(lm.m1, lm.m2)).toFixed(2);
+            const lPeak = Math.abs(lm.m1 - lm.m2) / Math.max(lm.m1, lm.m2) < 0.05 ? '≈3.6×10⁴⁹ W (máx. universal 1:1)' : '≈1.5–3.0×10⁴⁹ W';
+            txt += `\n• Última fusión (q=${qStr}): ${lm.m1.toFixed(1)}+${lm.m2.toFixed(1)} → ${lm.finalMass.toFixed(2)} M☉`;
+            txt += `\n  E_GW=${lm.gwMass.toFixed(2)} M☉·c² (${lm.gwJoules.toExponential(2)} J) · L_pico ${lPeak} · r_s=${lm.rsFinalKm.toFixed(1)} km`;
+          }
+          if (mwData.eaten > 0) {
+            const frac = mwData.eaten / mwData.count;
+            const fate = frac >= 0.99
+              ? '🔴 CAPTURADO / ABSORBIDO por el horizonte'
+              : frac >= 0.75
+                ? '🔶 Despojado del disco (marea extrema)'
+                : frac >= 0.40
+                  ? '⚠️ Perturbación orbital (marea galáctica alta)'
+                  : '🟢 Órbita estable en Brazo de Orión';
+            txt += `\n• Vía Láctea devorada: ${mwData.eaten.toLocaleString('es-ES')} / ${mwData.count.toLocaleString('es-ES')} ★ (${(frac*100).toFixed(1)}%)`;
+            txt += `\n• Sol / Tierra: ${fate}`;
+          }
+          simEl.textContent = txt;
+        }
+        if (labOpen) bhLab.render(document.getElementById('bhCanvas'), bhRadarPts);
       } else if (labOpen) {
-        bhLab.render(document.getElementById('bhCanvas'));
+        bhLab.render(document.getElementById('bhCanvas'), bhRadarPts);
       }
+
+      const nowMs = Date.now() + simDay * 86400000;
+      const jd = nowMs / 86400000 + 2440587.5;
+      const dJ2000 = jd - 2451545.0;
+      // Exact IAU Greenwich Mean Sidereal Time (GMST) for real Earth axial rotation!
+      const gmstRad = (((280.46061837 + 360.98564736629 * dJ2000) % 360) + 360) % 360 * (Math.PI / 180);
+      const earthTiltRad = 23.4393 * Math.PI / 180;
+      const eAng = (dJ2000 / 365.256363) * Math.PI * 2;
+      earthPos = [Math.cos(eAng) * EARTH_ORBIT_R, 0, Math.sin(eAng) * EARTH_ORBIT_R];
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
@@ -1451,7 +1536,22 @@
       function renderSceneWithVP(useCamPos, useVP) {
         Mat4.modelTRS(model, useCamPos, 120000, 0, 0); Mat4.multiply(mvp, useVP, model);
         engine.drawPlanet(mvp, model, tex.mw, useCamPos, [0,0,0], { unlit: true, backSide: true, tint: [0.65, 0.74, 0.92], alpha: 1 });
-        if (showGaia && gaiaCloud) engine.drawPoints(gaiaCloud, useVP, 1.55);
+        if (showGaia && gaiaCloud) {
+          // Subtle GPU gravitational well contraction around the active BH (0 extra VRAM, 0 extra draw calls!)
+          if (bhLab.consumed > 1.0) {
+            const abh = getActiveBH();
+            const gPull = Math.max(0.65, 1.0 / (1.0 + bhLab.consumed * 0.0045));
+            const ax = abh.pos[0], ay = abh.pos[1], az = abh.pos[2];
+            const mG = Mat4.create();
+            mG[0] = gPull; mG[5] = gPull; mG[10] = gPull;
+            mG[12] = ax * (1 - gPull); mG[13] = ay * (1 - gPull); mG[14] = az * (1 - gPull);
+            const gVP = Mat4.create();
+            Mat4.multiply(gVP, useVP, mG);
+            engine.drawPoints(gaiaCloud, gVP, 1.55);
+          } else {
+            engine.drawPoints(gaiaCloud, useVP, 1.55);
+          }
+        }
         const inDeepSpace = camMode === 'web' || camMode === 'gaia' || dist > 1400;
         if (showSdssStars && sdssStarsCloud && inDeepSpace) engine.drawPoints(sdssStarsCloud, useVP, 1.45);
         if (showExo && exoCloud) engine.drawPoints(exoCloud, useVP, 3.6);
@@ -1489,7 +1589,56 @@
           mMw[14] = cz - (-s * cx + c * cz) * pullScale;
           const mwVP = Mat4.create();
           Mat4.multiply(mwVP, useVP, mMw);
-          engine.drawPoints(mwData, mwVP, 2.8);
+          // Gradual spiral tidal-stripping & accretion around the ACTIVE black hole (watchable process!)
+          if (bhLab.consumed > 0.5) {
+            const abh = getActiveBH();
+            const hx = abh.pos[0], hy = abh.pos[1], hz = abh.pos[2];
+            const capR = abh.r * Math.min(6.5, 1.0 + Math.sqrt(bhLab.consumed) * 0.28) * 1.65;
+            const pullR = capR * 3.8;
+            let dirty = false, newlyEaten = 0;
+            const nextRadar = labOpen ? [] : null;
+            const radarScale = (88.0 / Math.max(120, pullR));
+            for (let i = 0; i < mwData.count; i++) {
+              if (!mwData.alive[i]) continue;
+              const k = i * 3;
+              const dx = mwData.pos[k] - hx, dy = mwData.pos[k+1] - hy, dz = mwData.pos[k+2] - hz;
+              const d = Math.hypot(dx, dy, dz) || 1;
+              if (d <= capR) {
+                mwData.alive[i] = 0;
+                mwData.pos[k] = hx; mwData.pos[k+1] = hy; mwData.pos[k+2] = hz;
+                mwData.col[k] = 0; mwData.col[k+1] = 0; mwData.col[k+2] = 0;
+                mwData.eaten++; newlyEaten++; dirty = true;
+              } else if (d < pullR) {
+                const near = 1.0 - d / pullR;
+                const radialPull = 0.0018 + near * near * 0.0065;
+                const swirl = 0.006 + near * 0.022; // tangential spiral orbit around BH!
+                const tx = -dz / d, tz = dx / d;
+                mwData.pos[k]   += -dx * radialPull + tx * swirl * d * 0.08;
+                mwData.pos[k+1] -= dy * (radialPull * 1.35);
+                mwData.pos[k+2] += -dz * radialPull + tz * swirl * d * 0.08;
+                // Gradual thermal heating as stars spiral inward (blue/white -> gold -> crimson)
+                mwData.col[k]   = Math.min(1, mwData.col[k] + 0.008 + near * 0.014);
+                mwData.col[k+1] = Math.max(0.24, mwData.col[k+1] - near * 0.005);
+                mwData.col[k+2] = Math.max(0.08, mwData.col[k+2] - near * 0.010);
+                dirty = true;
+                if (nextRadar && nextRadar.length < 260 && (i % 3 === 0)) {
+                  nextRadar.push({ dx: dx * radarScale, dz: dz * radarScale, r: mwData.col[k], g: mwData.col[k+1], b: mwData.col[k+2] });
+                }
+              }
+            }
+            if (nextRadar) bhRadarPts = nextRadar;
+            if (newlyEaten > 0) {
+              const dm = newlyEaten * 0.008;
+              bhLab.mass += dm;
+              bhLab.consumed += dm;
+              bhLab.jetPower = Math.min(1.0, bhLab.jetPower + newlyEaten * 0.004);
+              updateStarKPI();
+            }
+            if (dirty) {
+              mwData.cloud = engine.updateDynamicPoints(mwData.cloud, mwData.pos, mwData.col, mwData.count);
+            }
+          }
+          engine.drawPoints(mwData.cloud, mwVP, 2.8);
           engine.drawLine(webLine, useVP, [0.58, 0.38, 0.98, 0.16], true);
           mwArmTags.forEach(a => {
             const dx = a.pos[0] - cx, dy = a.pos[1] - cy, dz = a.pos[2] - cz;
@@ -1514,8 +1663,9 @@
               Mat4.modelTRS(model, d.pos, d.r * 0.55, now * 0.0002, 0); Mat4.multiply(mvp, useVP, model);
               engine.drawPlanet(mvp, model, d.tex, useCamPos, [0,0,0], { unlit: true, alpha: 0.92 });
             } else {
-              // Live 3D Accretion Particles around Sagitario A* in main WebGL2 viewport!
-              if (d === sgrA && bhLab.particles.length > 0) {
+              const isSelBH = d.name === activeBHName;
+              // Live 3D Accretion Particles around the selected Black Hole in main WebGL2 viewport!
+              if (isSelBH && bhLab.particles.length > 0) {
                 const cnt = Math.min(BH_MAX_P, bhLab.particles.length);
                 for (let k = 0; k < cnt; k++) {
                   const pt = bhLab.particles[k];
@@ -1531,8 +1681,25 @@
                 bhCloud3D = engine.updateDynamicPoints(bhCloud3D, bhPosBuf, bhColBuf, cnt);
                 engine.drawPoints(bhCloud3D, useVP, 4.8);
               }
-              // Event horizon shadow + glowing Einstein photon ring (grows live as BH consumes matter!)
-              const growScale = d === sgrA ? Math.min(2.2, 1.0 + bhLab.consumed * 0.04) : 1.0;
+              // Live 3D Dancing Companion Black Hole & Gravitational-Wave Ripples!
+              if (isSelBH && bhLab.companion) {
+                const c = bhLab.companion;
+                const cp = [d.pos[0] + c.x * 1.15, d.pos[1] + c.y * 0.28, d.pos[2] + c.y * 1.15];
+                const cr = d.r * Math.max(0.55, Math.min(1.2, Math.sqrt(c.mass / Math.max(1, bhLab.mass))));
+                Mat4.modelTRS(model, cp, cr, now * 0.001, 0); Mat4.multiply(mvp, useVP, model);
+                engine.drawPlanet(mvp, model, engine.whiteTex, useCamPos, cp, { tint: [0,0,0], atmo: [0.72, 0.38, 1.0], alpha: 1 });
+                Mat4.modelTRSTilted(model, cp, cr * 3.2, 0.32, now * 0.001); Mat4.multiply(mvp, useVP, model);
+                engine.drawAccretionDisk(mvp, now * 0.002, [0.72, 0.38, 1.0]);
+              }
+              if (isSelBH && bhLab.gwWaves.length > 0) {
+                for (const gw of bhLab.gwWaves) {
+                  Mat4.modelTRSTilted(model, d.pos, d.r * (1.8 + gw.r * 18.0), 0.25, 0);
+                  Mat4.multiply(mvp, useVP, model);
+                  engine.drawRing(mvp, engine.whiteTex, [0.45, 0.88, 1.0, gw.life * 0.65]);
+                }
+              }
+              // Event horizon shadow + glowing Einstein photon ring (grows live as BH consumes matter or merges!)
+              const growScale = isSelBH ? Math.min(2.6, 1.0 + bhLab.consumed * 0.04) : 1.0;
               Mat4.modelTRS(model, d.pos, d.r * growScale, now * 0.0004, 0); Mat4.multiply(mvp, useVP, model);
               engine.drawPlanet(mvp, model, engine.whiteTex, useCamPos, d.pos, { tint: [0,0,0], atmo: d.col, alpha: 1 });
               // Primary relativistic swirling accretion disk (fixed inertial tilt, NO wobble)
@@ -1597,9 +1764,9 @@
           }
           placeTag(planetTags[idx], pos, p.r + 2.0, w, h, dpr);
         });
-        Mat4.modelTRS(model, earthPos, 1.0, simDay * 0.55, 0); Mat4.multiply(mvp, useVP, model);
+        Mat4.modelTRSTilted(model, earthPos, 1.0, earthTiltRad, gmstRad); Mat4.multiply(mvp, useVP, model);
         engine.drawPlanet(mvp, model, tex.earth, useCamPos, [0,0,0], { atmo: [0.25, 0.72, 1.0], alpha: 1 });
-        Mat4.modelTRS(model, earthPos, 1.035, simDay * 0.62, 0); Mat4.multiply(mvp, useVP, model);
+        Mat4.modelTRSTilted(model, earthPos, 1.035, earthTiltRad, gmstRad + 0.04 * simDay); Mat4.multiply(mvp, useVP, model);
         engine.drawPlanet(mvp, model, tex.clouds, useCamPos, [0,0,0], { alpha: 0.45 });
         const mAng = (simDay / 27.32) * Math.PI * 2;
         moonPos = [earthPos[0] + Math.cos(mAng) * 14.0, Math.sin(mAng) * 0.6, earthPos[2] + Math.sin(mAng) * 14.0];
@@ -1729,8 +1896,6 @@
         }
       }
 
-      const eAng = 0.4 + (simDay / 365.25) * Math.PI * 2;
-      earthPos = [Math.cos(eAng) * EARTH_ORBIT_R, 0, Math.sin(eAng) * EARTH_ORBIT_R];
       if (camMode === 'earth') {
         if (activeBolide && activeBolide.life > 0 && performance.now() < bolideFollowUntil) {
           target = [earthPos[0] + activeBolide.x * 0.65, earthPos[1] + activeBolide.y * 0.65, earthPos[2] + activeBolide.z * 0.65];
