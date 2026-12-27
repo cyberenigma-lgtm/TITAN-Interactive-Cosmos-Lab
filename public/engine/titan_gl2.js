@@ -475,7 +475,7 @@ export class TitanGL2 {
     const bp = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bp); gl.bufferData(gl.ARRAY_BUFFER, posArr, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    return { vao, bp, bc, count: posArr.length / 3 };
+    return { vao, count: posArr.length / 3 };
   }
 
   updateDynamicLine(line, posArr, count) {
