@@ -23,6 +23,14 @@
   <img src="docs/screenshots/01_titan_v2_tierra_neo.png" width="49%" alt="TITAN Core v2 Tierra y NEOs JPL" />
   <img src="docs/screenshots/04_titan_v2_red_cosmica_sdss200k.png" width="49%" alt="TITAN Core v2 Red Cósmica SDSS 200K" />
 </p>
+<p align="center">
+  <img src="docs/screenshots/02_titan_v2_sol_sdo171.png" width="49%" alt="TITAN Core v2 Sol filtro SDO 171 Å" />
+  <img src="docs/screenshots/03_titan_v2_via_lactea.png" width="49%" alt="TITAN Core v2 Vía Láctea, Sagitario A* y Pilares de la Creación" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/08_orbital_watch_sagitario_a.png" width="49%" alt="Orbital Watch Sagitario A* shader relativista" />
+  <img src="docs/screenshots/09_bench_stream_gl2.png" width="49%" alt="Sandbox WebGL2 1M pts a 60 FPS" />
+</p>
 
 ---
 
