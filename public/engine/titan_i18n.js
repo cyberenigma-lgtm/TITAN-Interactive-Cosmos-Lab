@@ -189,3 +189,4 @@ export function applyTitanLang(lang) {
   if (labSec) labSec.textContent = t.labTitle;
   return t;
 }
+

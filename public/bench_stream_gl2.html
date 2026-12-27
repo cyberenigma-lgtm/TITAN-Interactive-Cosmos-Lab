@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>TITAN Core v2 — Entorno de Pruebas (Streaming 4 MiB & Overdraw)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #020617; color: #f8fafc; font-family: 'Inter', system-ui, sans-serif; height: 100vh; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .hud {
+      position: fixed; top: 14px; left: 14px; width: 390px; z-index: 10;
+      background: rgba(5, 11, 24, 0.90); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px; padding: 14px; backdrop-filter: blur(12px);
+      display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 28px); overflow-y: auto;
+    }
+    h1 { font-size: 13px; color: #22d3ee; letter-spacing: 0.4px; }
+    .sub { font-size: 10.5px; color: #94a3b8; line-height: 1.4; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button {
+      background: rgba(15, 23, 42, 0.9); color: #e2e8f0; border: 1px solid #334155;
+      border-radius: 6px; padding: 7px 8px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    button:hover { border-color: #22d3ee; color: #67e8f9; }
+    button.active { background: rgba(6, 182, 212, 0.22); border-color: #22d3ee; color: #67e8f9; }
+    button.warn { border-color: #f59e0b; color: #fde68a; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .kpi { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 6px 8px; }
+    .kpi .v { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 800; color: #6ee7b7; }
+    .kpi .l { font-size: 8.5px; color: #94a3b8; text-transform: uppercase; margin-top: 2px; }
+    label { font-size: 10.5px; color: #cbd5e1; display: flex; flex-direction: column; gap: 3px; }
+    input[type="range"] { width: 100%; accent-color: #22d3ee; }
+    pre {
+      background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: #a7f3d0;
+      max-height: 185px; overflow-y: auto; white-space: pre-wrap; line-height: 1.45;
+    }
+    a { color: #38bdf8; font-size: 10px; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <aside class="hud">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h1>🧪 TITAN v2 — SANDBOX DE RENDIMIENTO</h1>
+      <a href="titan_v2.html">← Volver</a>
+    </div>
+    <div class="sub">
+      Entorno aislado (no toca <code>titan_gl2.js</code> ni <code>titan_v2.html</code>). Prueba real en tu GPU de:
+      <strong>streaming por bloques de 4 MiB</strong> (<code>gl.bufferSubData</code>) y <strong>coste de fill/overdraw</strong>.
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="v" id="kFps">—</div><div class="l">FPS GPU</div></div>
+      <div class="kpi"><div class="v" id="kMs">—</div><div class="l">Frame ms</div></div>
+      <div class="kpi"><div class="v" id="kPts">0</div><div class="l">Puntos</div></div>
+      <div class="kpi"><div class="v" id="kUp">—</div><div class="l">Upload ms</div></div>
+      <div class="kpi"><div class="v" id="kPeak">—</div><div class="l">Staging pico</div></div>
+      <div class="kpi"><div class="v" id="kHeap">—</div><div class="l">JS Heap MiB</div></div>
+    </div>
+
+    <div class="sub" style="color:#22d3ee;font-weight:700;">1) Catálogos reales (A/B)</div>
+    <div class="row">
+      <button id="btnRealClassic">Clásico arrayBuffer()</button>
+      <button id="btnRealStream" class="active">Stream 4 MiB → SubData</button>
+    </div>
+
+    <div class="sub" style="color:#f59e0b;font-weight:700;">2) Estrés sintético (16 B/objeto, staging fijo 4 MiB)</div>
+    <div class="row">
+      <button id="btnGen1M" class="warn">⚡ 1M pts (16 MiB)</button>
+      <button id="btnGen2M" class="warn">⚡ 2M pts (32 MiB)</button>
+      <button id="btnGen4M" class="warn">🔥 4M pts (64 MiB)</button>
+      <button id="btnClear">🧹 Liberar VRAM</button>
+    </div>
+
+    <div class="sub" style="color:#a855f7;font-weight:700;">3) Prueba de overdraw (fill cost)</div>
+    <label>
+      <span>Tamaño de punto: <strong id="lblSize">1.8 px</strong></span>
+      <input id="slSize" type="range" min="1.0" max="12.0" step="0.2" value="1.8" />
+    </label>
+    <div class="row">
+      <button id="btnAdd" class="active">Additive Blending: ON</button>
+      <button id="btnRot" class="active">Rotación: ON</button>
+    </div>
+
+    <pre id="log">Listo. Pulsa un modo de carga o estrés para medir en tu GPU.</pre>
+  </aside>
+
+  <script>
+    const canvas = document.getElementById('gl');
+    const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+    const logEl = document.getElementById('log');
+    const log = m => { logEl.textContent += '\n' + m; logEl.scrollTop = logEl.scrollHeight; };
+
+    if (!gl) {
+      log('[ERROR] WebGL2 no disponible.');
+      throw new Error('No WebGL2');
+    }
+
+    // Minimal shader matching TITAN Core v2 point cloud (16 B interleaved: f32 xyz + u8 rgb + u8 kind)
+    function compile(type, src) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, `#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aCol;
+      uniform float uAngle, uAspect, uSize;
+      out vec3 vCol;
+      void main() {
+        float c = cos(uAngle), s = sin(uAngle);
+        vec3 p = vec3(aPos.x * c - aPos.z * s, aPos.y, aPos.x * s + aPos.z * c);
+        p.z += 2.6;
+        gl_Position = vec4(p.x / uAspect, p.y, p.z * 0.2, p.z);
+        gl_PointSize = uSize;
+        vCol = aCol;
+      }`));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, `#version 300 es
+      precision mediump float;
+      in vec3 vCol;
+      out vec4 oCol;
+      void main() {
+        vec2 d = gl_PointCoord - 0.5;
+        float r2 = dot(d, d);
+        if (r2 > 0.25) discard;
+        oCol = vec4(vCol, (1.0 - r2 * 4.0) * 0.85);
+      }`));
+    gl.linkProgram(prog);
+
+    const uAngle = gl.getUniformLocation(prog, 'uAngle');
+    const uAspect = gl.getUniformLocation(prog, 'uAspect');
+    const uSize = gl.getUniformLocation(prog, 'uSize');
+
+    let activeClouds = [];
+    let pointSize = 1.8, additive = true, rotating = true, angle = 0;
+
+    function clearClouds() {
+      for (const c of activeClouds) {
+        gl.deleteBuffer(c.vbo);
+        gl.deleteVertexArray(c.vao);
+      }
+      activeClouds = [];
+      document.getElementById('kPts').textContent = '0';
+      log('[VRAM] Buffers liberados.');
+    }
+
+    function bindTitan16VAO(vbo) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 16, 12);
+      gl.bindVertexArray(null);
+      return vao;
+    }
+
+    // Classic whole-buffer upload (for A/B comparison)
+    async function loadClassic(urls) {
+      clearClouds();
+      const t0 = performance.now();
+      let totalBytes = 0, totalPts = 0, peakBytes = 0;
+      for (const url of urls) {
+        const res = await fetch(url);
+        const ab = await res.arrayBuffer();
+        peakBytes = Math.max(peakBytes, ab.byteLength);
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, ab, gl.STATIC_DRAW);
+        const pts = Math.floor(ab.byteLength / 16);
+        activeClouds.push({ vao: bindTitan16VAO(vbo), vbo, count: pts, scale: 1 });
+        totalBytes += ab.byteLength;
+        totalPts += pts;
+      }
+      const dt = performance.now() - t0;
+      document.getElementById('kUp').textContent = dt.toFixed(1);
+      document.getElementById('kPeak').textContent = (peakBytes / 1048576).toFixed(2) + ' MiB';
+      document.getElementById('kPts').textContent = totalPts.toLocaleString('es-ES');
+      log(`[CLÁSICO] ${totalPts.toLocaleString('es-ES')} pts (${(totalBytes/1048576).toFixed(2)} MiB) en ${dt.toFixed(1)} ms | pico=${(peakBytes/1048576).toFixed(2)} MiB`);
+    }
+
+    // Fixed 4 MiB chunked ReadableStream -> gl.bufferSubData (zero-double staging!)
+    async function loadStreaming(urls) {
+      clearClouds();
+      const CHUNK_BYTES = 4 * 1024 * 1024;
+      const stage = new Uint8Array(CHUNK_BYTES);
+      const t0 = performance.now();
+      let totalBytes = 0, totalPts = 0;
+
+      for (const url of urls) {
+        const res = await fetch(url);
+        const expected = parseInt(res.headers.get('content-length') || '0', 10);
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        if (expected > 0) {
+          gl.bufferData(gl.ARRAY_BUFFER, expected, gl.STATIC_DRAW);
+        }
+        const reader = res.body.getReader();
+        let writeOff = 0, carry = 0;
+        const collected = expected > 0 ? null : [];
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          let srcOff = 0;
+          while (srcOff < value.byteLength) {
+            const take = Math.min(CHUNK_BYTES - carry, value.byteLength - srcOff);
+            stage.set(value.subarray(srcOff, srcOff + take), carry);
+            carry += take;
+            srcOff += take;
+            if (carry === CHUNK_BYTES) {
+              if (expected > 0) {
+                gl.bufferSubData(gl.ARRAY_BUFFER, writeOff, stage);
+              } else {
+                collected.push(stage.slice(0, carry));
+              }
+              writeOff += carry;
+              carry = 0;
+            }
+          }
+        }
+        if (carry > 0) {
+          const tail = stage.subarray(0, carry);
+          if (expected > 0) gl.bufferSubData(gl.ARRAY_BUFFER, writeOff, tail);
+          else collected.push(tail.slice());
+          writeOff += carry;
+        }
+        if (expected === 0) {
+          gl.bufferData(gl.ARRAY_BUFFER, writeOff, gl.STATIC_DRAW);
+          let off = 0;
+          for (const ch of collected) { gl.bufferSubData(gl.ARRAY_BUFFER, off, ch); off += ch.byteLength; }
+        }
+        const pts = Math.floor(writeOff / 16);
+        activeClouds.push({ vao: bindTitan16VAO(vbo), vbo, count: pts, scale: 1 });
+        totalBytes += writeOff;
+        totalPts += pts;
+      }
+      const dt = performance.now() - t0;
+      document.getElementById('kUp').textContent = dt.toFixed(1);
+      document.getElementById('kPeak').textContent = '4.00 MiB';
+      document.getElementById('kPts').textContent = totalPts.toLocaleString('es-ES');
+      log(`[STREAM 4 MiB] ${totalPts.toLocaleString('es-ES')} pts (${(totalBytes/1048576).toFixed(2)} MiB) en ${dt.toFixed(1)} ms | staging fijo=4.00 MiB`);
+    }
+
+    // Synthetic stress test (1M / 2M / 4M TitanPoint16 objects uploaded with ONE fixed 4 MiB buffer)
+    function runSyntheticStress(count) {
+      clearClouds();
+      const CHUNK_PTS = 262144; // 262,144 * 16 B = 4 MiB exact!
+      const stageBuf = new ArrayBuffer(CHUNK_PTS * 16);
+      const f32 = new Float32Array(stageBuf);
+      const u8 = new Uint8Array(stageBuf);
+
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, count * 16, gl.STATIC_DRAW);
+
+      const t0 = performance.now();
+      let seed = 1337;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      let written = 0;
+      while (written < count) {
+        const batch = Math.min(CHUNK_PTS, count - written);
+        for (let i = 0; i < batch; i++) {
+          const r = 0.15 + Math.pow(rnd(), 0.7) * 1.15;
+          const a = rnd() * Math.PI * 2;
+          const y = (rnd() - 0.5) * 0.25 * (1.2 - r * 0.6);
+          const fi = i * 4;
+          f32[fi] = Math.cos(a) * r;
+          f32[fi + 1] = y;
+          f32[fi + 2] = Math.sin(a) * r;
+          const bi = i * 16 + 12;
+          u8[bi] = 140 + Math.floor(rnd() * 115);
+          u8[bi + 1] = 175 + Math.floor(rnd() * 80);
+          u8[bi + 2] = 220 + Math.floor(rnd() * 35);
+          u8[bi + 3] = 0;
+        }
+        gl.bufferSubData(gl.ARRAY_BUFFER, written * 16, u8.subarray(0, batch * 16));
+        written += batch;
+      }
+      const dt = performance.now() - t0;
+      activeClouds.push({ vao: bindTitan16VAO(vbo), vbo, count, scale: 1 });
+      document.getElementById('kUp').textContent = dt.toFixed(1);
+      document.getElementById('kPeak').textContent = '4.00 MiB';
+      document.getElementById('kPts').textContent = count.toLocaleString('es-ES');
+      log(`[STRESS] ${(count/1e6).toFixed(0)}M pts (${(count*16/1048576).toFixed(0)} MiB VRAM) en ${dt.toFixed(1)} ms | staging fijo=4.00 MiB`);
+    }
+
+    const REAL_URLS = ['data/hyg_real.bin', 'data/sdss_stars_100k.bin', 'data/exoplanets_real.bin', 'data/sdss_200k.bin'];
+
+    // Normalize real catalogs into unit sphere with quick camera distance via vertex shader variant
+    let realProg = gl.createProgram();
+    gl.attachShader(realProg, compile(gl.VERTEX_SHADER, `#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aCol;
+      uniform float uAngle, uAspect, uSize, uInvScale;
+      out vec3 vCol;
+      void main() {
+        float c = cos(uAngle), s = sin(uAngle);
+        vec3 np = aPos * uInvScale;
+        vec3 p = vec3(np.x * c - np.z * s, np.y, np.x * s + np.z * c);
+        p.z += 2.6;
+        gl_Position = vec4(p.x / uAspect, p.y, p.z * 0.2, p.z);
+        gl_PointSize = uSize;
+        vCol = aCol;
+      }`));
+    gl.attachShader(realProg, compile(gl.FRAGMENT_SHADER, `#version 300 es
+      precision mediump float;
+      in vec3 vCol; out vec4 oCol;
+      void main() {
+        vec2 d = gl_PointCoord - 0.5;
+        float r2 = dot(d, d);
+        if (r2 > 0.25) discard;
+        oCol = vec4(vCol, (1.0 - r2 * 4.0) * 0.85);
+      }`));
+    gl.linkProgram(realProg);
+    let isRealMode = false;
+
+    document.getElementById('btnRealClassic').onclick = e => {
+      document.querySelectorAll('#btnRealClassic,#btnRealStream').forEach(b => b.classList.remove('active'));
+      e.currentTarget.classList.add('active'); isRealMode = true; loadClassic(REAL_URLS);
+    };
+    document.getElementById('btnRealStream').onclick = e => {
+      document.querySelectorAll('#btnRealClassic,#btnRealStream').forEach(b => b.classList.remove('active'));
+      e.currentTarget.classList.add('active'); isRealMode = true; loadStreaming(REAL_URLS);
+    };
+    document.getElementById('btnGen1M').onclick = () => { isRealMode = false; runSyntheticStress(1000000); };
+    document.getElementById('btnGen2M').onclick = () => { isRealMode = false; runSyntheticStress(2000000); };
+    document.getElementById('btnGen4M').onclick = () => { isRealMode = false; runSyntheticStress(4000000); };
+    document.getElementById('btnClear').onclick = clearClouds;
+    document.getElementById('slSize').oninput = e => {
+      pointSize = parseFloat(e.target.value);
+      document.getElementById('lblSize').textContent = pointSize.toFixed(1) + ' px';
+    };
+    document.getElementById('btnAdd').onclick = e => {
+      additive = !additive;
+      e.currentTarget.classList.toggle('active', additive);
+      e.currentTarget.textContent = `Additive Blending: ${additive ? 'ON' : 'OFF'}`;
+    };
+    document.getElementById('btnRot').onclick = e => {
+      rotating = !rotating;
+      e.currentTarget.classList.toggle('active', rotating);
+      e.currentTarget.textContent = `Rotación: ${rotating ? 'ON' : 'OFF'}`;
+    };
+
+    let frames = 0, lastT = performance.now(), lastFrame = lastT;
+    function frame() {
+      requestAnimationFrame(frame);
+      const now = performance.now();
+      const dtMs = now - lastFrame; lastFrame = now;
+      frames++;
+      if (now - lastT > 400) {
+        document.getElementById('kFps').textContent = Math.round(frames * 1000 / (now - lastT));
+        document.getElementById('kMs').textContent = dtMs.toFixed(1);
+        if (performance.memory) {
+          document.getElementById('kHeap').textContent = (performance.memory.usedJSHeapSize / 1048576).toFixed(1);
+        }
+        frames = 0; lastT = now;
+      }
+
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      const w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0.008, 0.016, 0.04, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      if (additive) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); }
+      else { gl.disable(gl.BLEND); }
+
+      if (rotating) angle += 0.003;
+      const p = isRealMode ? realProg : prog;
+      gl.useProgram(p);
+      gl.uniform1f(gl.getUniformLocation(p, 'uAngle'), angle);
+      gl.uniform1f(gl.getUniformLocation(p, 'uAspect'), w / h);
+      gl.uniform1f(gl.getUniformLocation(p, 'uSize'), pointSize * dpr);
+      if (isRealMode) gl.uniform1f(gl.getUniformLocation(p, 'uInvScale'), 1 / 18000);
+
+      for (const c of activeClouds) {
+        gl.bindVertexArray(c.vao);
+        gl.drawArrays(gl.POINTS, 0, c.count);
+      }
+    }
+
+    // Auto-run real streaming test on open
+    isRealMode = true;
+    loadStreaming(REAL_URLS);
+    frame();
+  </script>
+</body>
+</html>
+

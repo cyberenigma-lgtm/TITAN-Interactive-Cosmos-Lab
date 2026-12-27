@@ -84,6 +84,7 @@
     </div>
     <span class="btn" id="pillStatus" style="color:#6ee7b7;border-color:#10b98188;font-family:'JetBrains Mono',monospace;">● WebGL2 ACTIVO</span>
     <button class="btn" id="btnLabOS" style="margin-left:5px;border-color:#a855f7;color:#e9d5ff;">🔬 LabOS</button>
+    <a class="btn" href="bench_stream_gl2.html" style="margin-left:5px;border-color:#10b981;color:#6ee7b7;" title="WebGL2 Streaming & Overdraw Benchmark">🧪 Bench</a>
     <button class="btn" id="btnStreet" style="margin-left:5px;border-color:#38bdf8;color:#bae6fd;">🌍 Cúpula (A)</button>
     <button class="btn" id="btnAnaglyph" style="margin-left:5px;border-color:#f43f5e;color:#fecdd3;">👓 3D</button>
     <button class="btn" id="btnToggleConsole" style="margin-left:5px;border-color:#d4a843;color:#fde68a;">TITAN$</button>
@@ -138,6 +139,7 @@
         <button class="btn" id="btnStream50k" style="border-color:#a855f7;color:#e9d5ff;">📡 +50K Gal</button>
         <button class="btn active" id="tgMeteors">🌠 Lluvias</button>
         <button class="btn" id="btnBolide" style="border-color:#f97316;color:#fed7aa;">🔥 Bólido</button>
+        <button class="btn" id="tgSym" style="grid-column:span 2;border-color:#94a3b8;color:#cbd5e1;" title="Extrapolación simétrica visual del hemisferio no observado por SDSS (no son datos reales)">🔮 Simetría 360° (extrapolada)</button>
       </div>
     </div>
 
@@ -455,18 +457,67 @@
       conEl.style.display = conEl.style.display === 'none' ? 'flex' : 'none';
       if (conEl.style.display === 'flex') conIn.focus();
     };
+    let activeEraId = 'present', eraFlashStart = 0;
+    function applyEra(era) {
+      activeEraId = era.id;
+      eraBar.querySelectorAll('.btn').forEach(x => x.classList.toggle('active', x.dataset.era === era.id));
+      document.getElementById('detailBox').textContent = `Época: ${era.label} (${era.year})\n${era.desc}`;
+      logTitan(`[ERA] ${era.label} (${era.year}) — ${era.desc}`);
+      document.querySelectorAll('[data-cam]').forEach(x => x.classList.remove('active'));
+      if (era.id === 'bigbang') {
+        camMode = 'web'; target = [0, 0, 0]; dist = 16500; pitch = 0.35; warpGoal = null;
+        showSdss = true; showSym = true; showSdssStars = true;
+        sunFilter = 3; eraFlashStart = performance.now();
+        document.getElementById('tgSdss')?.classList.add('active');
+        document.getElementById('tgSym')?.classList.add('active');
+        document.querySelector('[data-cam="web"]')?.classList.add('active');
+      } else if (era.id === 'firststars') {
+        camMode = 'web'; target = [0, 0, 0]; dist = 11500; pitch = 0.45; warpGoal = null;
+        showSdss = true; showSdssStars = true; showSym = false; sunFilter = 2;
+        document.getElementById('tgSdss')?.classList.add('active');
+        document.getElementById('tgSym')?.classList.remove('active');
+        document.querySelector('[data-cam="web"]')?.classList.add('active');
+      } else if (era.id === 'milkyway') {
+        camMode = 'gaia'; target = [...sgrA.pos]; dist = 3600; pitch = 0.55; warpGoal = null;
+        showDeep = true; showSym = false; sunFilter = 0;
+        bhLab.injectMatter(4.0, 60);
+        document.querySelector('[data-cam="gaia"]')?.classList.add('active');
+      } else if (era.id === 'solar') {
+        camMode = 'solar'; target = [0, 0, 0]; dist = 520; pitch = 0.45; warpGoal = null;
+        showOrbits = true; showMeteors = true; sunFilter = 1;
+        for (let i = 0; i < 12; i++) spawnMeteor(i === 0);
+        document.querySelector('[data-cam="solar"]')?.classList.add('active');
+      } else if (era.id === 'dinos') {
+        camMode = 'earth'; dist = 6.4; pitch = 0.30; warpGoal = null; sunFilter = 0;
+        impLab.diam = 1000; impLab.vel = 20.0; impLab.angle = 60; impLab.dartDv = 0;
+        impLab.launch();
+        document.querySelector('[data-cam="earth"]')?.classList.add('active');
+      } else if (era.id === 'sapiens') {
+        camMode = 'earth'; dist = 7.5; pitch = 0.28; warpGoal = null;
+        showConst = true; showMeteors = false; sunFilter = 0;
+        document.querySelector('[data-cam="earth"]')?.classList.add('active');
+      } else if (era.id === 'present') {
+        camMode = 'earth'; dist = 9.5; pitch = 0.32; warpGoal = null;
+        showSym = false; sunFilter = 0; simSpeed = 1.0;
+        document.getElementById('tgSym')?.classList.remove('active');
+        document.getElementById('speedSlider').value = '1';
+        document.querySelector('[data-cam="earth"]')?.classList.add('active');
+      } else if (era.id === 'future') {
+        camMode = 'solar'; target = [0, 0, 0]; dist = 360; pitch = 0.55; warpGoal = null;
+        simSpeed = 4.0; sunFilter = 0;
+        document.getElementById('speedSlider').value = '4';
+        document.querySelector('[data-cam="solar"]')?.classList.add('active');
+      }
+      document.querySelectorAll('[data-sunf]').forEach(x => x.classList.toggle('active', parseInt(x.dataset.sunf, 10) === sunFilter));
+    }
     const eraBar = document.getElementById('eraBar');
     COSMIC_ERAS.forEach(era => {
       const b = document.createElement('button');
       b.className = 'btn' + (era.id === 'present' ? ' active' : '');
+      b.dataset.era = era.id;
       b.style.padding = '2px 6px'; b.style.fontSize = '9px';
       b.textContent = era.label;
-      b.onclick = () => {
-        eraBar.querySelectorAll('.btn').forEach(x => x.classList.remove('active'));
-        b.classList.add('active');
-        document.getElementById('detailBox').textContent = `Época: ${era.label} (${era.year})\n${era.desc}`;
-        logTitan(`[ERA] ${era.label} (${era.year}) — ${era.desc}`);
-      };
+      b.onclick = () => applyEra(era);
       eraBar.appendChild(b);
     });
     logTitan('[TITAN Core v2] WebGL2 nativo + DVTRGAS-30 (3375 celdas) listo. Escribe "help".');
@@ -696,7 +747,7 @@
     // State
     let gaiaCloud = null, gaiaStars = [], exoCloud = null, EXO_NAMED = [], sdssCloud = null, sdssStarsCloud = null, sdssLiveBatches = [], sdssLiveStarCount = 0, sdssLiveGalCount = 0, streamRaStar = 0, streamRaGal = 0, nebCloud = null, NEBULAE = [], constLine = null;
     let NEOS = [], JWST = [], selectedNeo = null, activeTab = 'exo', searchTerm = '';
-    let showGaia = true, showExo = true, showSdss = true, showSdssStars = true, showConst = true, showNeb = true, showOrbits = true, showTags = true, showDeep = true;
+    let showGaia = true, showExo = true, showSdss = true, showSdssStars = true, showSym = false, showConst = true, showNeb = true, showOrbits = true, showTags = true, showDeep = true;
     let sunFilter = 0;
     const SUN_FILTER_INFO = [...i18n.sunInfo];
     let camMode = 'earth', yaw = 0.72, pitch = 0.32, dist = 9.5;
@@ -807,6 +858,21 @@
       return (h >>> 0) / 4294967296;
     }
 
+    let neoNomBatch = null, neoHazBatch = null;
+    function rebuildNeoOrbitBatches() {
+      const nom = [], haz = [];
+      for (const n of NEOS) {
+        const dst = n.haz ? haz : nom;
+        for (let i = 0; i < 48; i++) {
+          const p0 = TitanMath.orbitPos(n.a, n.e, n.inc, n.lan, (i / 48) * Math.PI * 2);
+          const p1 = TitanMath.orbitPos(n.a, n.e, n.inc, n.lan, ((i + 1) / 48) * Math.PI * 2);
+          dst.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
+        }
+      }
+      neoNomBatch = nom.length ? engine.createLine(new Float32Array(nom)) : null;
+      neoHazBatch = haz.length ? engine.createLine(new Float32Array(haz)) : null;
+    }
+
     function buildNeoObj(raw) {
       const pts = new Float32Array(49 * 3);
       for (let i = 0; i <= 48; i++) {
@@ -892,6 +958,7 @@
         }
       }
       document.getElementById('mNeos').textContent = NEOS.length;
+      rebuildNeoOrbitBatches();
       if (NEOS.length && !selectedNeo) selectNeo(NEOS[0], false);
       renderDrawer();
     }
@@ -1066,11 +1133,18 @@
       b.classList.add('active'); activeTab = b.dataset.tab; renderDrawer();
     });
     document.getElementById('searchBox').oninput = e => { searchTerm = e.target.value.trim().toLowerCase(); renderDrawer(); };
-    const tog = (id, fn) => document.getElementById(id).onclick = e => fn(e.target.classList.toggle('active'));
+    const tog = (id, fn) => document.getElementById(id).onclick = e => fn(e.currentTarget.classList.toggle('active'));
     tog('tgGaia', on => showGaia = on); tog('tgConst', on => showConst = on);
     tog('tgNeb', on => showNeb = on); tog('tgOrbits', on => showOrbits = on);
     tog('tgTags', on => showTags = on); tog('tgDeep', on => showDeep = on);
     tog('tgExo', on => showExo = on); tog('tgSdss', on => showSdss = on); tog('tgSdssStars', on => showSdssStars = on);
+    tog('tgSym', on => {
+      showSym = on;
+      document.getElementById('detailBox').textContent = on
+        ? '🔮 Simetría 360° ACTIVADA (solo visual): refleja los datos reales de SDSS en el hemisferio no cubierto por el telescopio. No son observaciones reales (el universo es isotrópico en estadística, no idéntico en espejo).'
+        : 'Modo 100% datos reales: mostrando únicamente las observaciones reales del cielo cubierto por SDSS DR18.';
+      logTitan(`[SIMETRÍA] Extrapolación visual 360° ${on ? 'ON (no real)' : 'OFF (solo datos reales)'}`);
+    });
     const updateStarKPI = () => {
       const total = (gaiaCloud ? gaiaCloud.count : 0) + (sdssStarsCloud ? sdssStarsCloud.count : 0) + sdssLiveStarCount;
       document.getElementById('mStars').textContent = total.toLocaleString('es-ES');
@@ -1135,7 +1209,16 @@
     }
     document.getElementById('btnStream20k').onclick = e => streamSdssSlice('star', 20000, e.currentTarget);
     document.getElementById('btnStream50k').onclick = e => streamSdssSlice('gal', 50000, e.currentTarget);
-    tog('tgMeteors', on => showMeteors = on);
+    tog('tgMeteors', on => {
+      showMeteors = on;
+      if (!on) {
+        meteorState.length = 0;
+        bolideSparks.length = 0;
+        activeBolide = null;
+        bolideFollowUntil = 0;
+      }
+      logTitan(`[LLUVIAS] Estrellas fugaces ${on ? 'ON' : 'OFF (limpiadas)'}`);
+    });
     document.getElementById('btnBolide').onclick = () => {
       showMeteors = true;
       document.getElementById('tgMeteors').classList.add('active');
@@ -1195,7 +1278,7 @@
         else logTitan('[NASA IMG] sin resultados');
       } else if (cmd === 'era') {
         const era = COSMIC_ERAS.find(x => x.id === arg.toLowerCase() || x.label.toLowerCase().includes(arg.toLowerCase()));
-        if (era) logTitan(`[ERA] ${era.label}: ${era.desc}`); else logTitan('Eras: ' + COSMIC_ERAS.map(x => x.id).join(', '));
+        if (era) applyEra(era); else logTitan('Eras: ' + COSMIC_ERAS.map(x => x.id).join(', '));
       } else if (cmd === 'warp') {
         const q = arg.toLowerCase();
         const hit = DEEP.find(d => d.name.toLowerCase().includes(q));
@@ -1262,9 +1345,19 @@
         Mat4.modelTRS(model, [0,0,0], 65000, 0, 0); Mat4.multiply(mvp, useVP, model);
         engine.drawPlanet(mvp, model, tex.mw, useCamPos, [0,0,0], { unlit: true, backSide: true, tint: [0.65, 0.74, 0.92], alpha: 1 });
         if (showGaia && gaiaCloud) engine.drawPoints(gaiaCloud, useVP, 1.55);
-        if (showSdssStars && sdssStarsCloud) engine.drawPoints(sdssStarsCloud, useVP, 1.45);
+        const inDeepSpace = camMode === 'web' || camMode === 'gaia' || dist > 1400;
+        if (showSdssStars && sdssStarsCloud && inDeepSpace) engine.drawPoints(sdssStarsCloud, useVP, 1.45);
         if (showExo && exoCloud) engine.drawPoints(exoCloud, useVP, 3.6);
-        if (showSdss && sdssCloud) engine.drawPoints(sdssCloud, useVP, 2.0);
+        if (showSdss && sdssCloud && inDeepSpace) engine.drawPoints(sdssCloud, useVP, 2.0);
+        if (showSym && inDeepSpace) {
+          // Zero-VRAM antipodal visual mirror (x,y,z -> -x,-y,-z) to fill unobserved SDSS sky cap
+          const mSym = Mat4.create();
+          mSym[0] = -1; mSym[5] = -1; mSym[10] = -1;
+          const symVP = Mat4.create();
+          Mat4.multiply(symVP, useVP, mSym);
+          if (showSdss && sdssCloud) engine.drawPoints(sdssCloud, symVP, 1.6);
+          if (showSdssStars && sdssStarsCloud) engine.drawPoints(sdssStarsCloud, symVP, 1.25);
+        }
         for (let bi = 0; bi < sdssLiveBatches.length; bi++) {
           const b = sdssLiveBatches[bi];
           engine.drawPoints(b.cloud, useVP, b.size);
@@ -1359,6 +1452,18 @@
             placeTag(deepTags[idx], d.pos, d.r * 0.9, w, h, dpr);
           });
         } else deepTags.forEach(t => t.style.display = 'none');
+        // Primordial Big Bang expanding plasma shockwave flash
+        if (eraFlashStart > 0) {
+          const ef = (now - eraFlashStart) / 3200;
+          if (ef < 1.0) {
+            const fade = Math.max(0, 1.0 - ef);
+            Mat4.modelTRS(model, [0, 0, 0], 180 + ef * 9500, 0, 0);
+            Mat4.multiply(mvp, useVP, model);
+            engine.drawPlanet(mvp, model, engine.whiteTex, useCamPos, [0, 0, 0], { unlit: true, tint: [1.0, 0.72 * fade + 0.25, 0.35 * fade + 0.15], alpha: fade * 0.65 });
+          } else {
+            eraFlashStart = 0;
+          }
+        }
         Mat4.modelTRS(model, [0,0,0], 22.0, simDay * 0.05, 0); Mat4.multiply(mvp, useVP, model);
         engine.drawSun(mvp, model, useCamPos, now * 0.0008, sunFilter);
         placeTag(sunTag, [0,0,0], 26, w, h, dpr);
@@ -1395,7 +1500,10 @@
         if (showOrbits) {
           engine.drawLine(geoRing, eVP, [0.05, 0.65, 0.91, 0.42]);
           engine.drawLine(moonRing, eVP, [0.58, 0.64, 0.72, 0.48]);
-          NEOS.forEach(n => engine.drawLine(n.line, eVP, n.id === selectedNeo?.id ? [0.13, 0.83, 0.93, 0.95] : n.haz ? [0.94, 0.27, 0.27, 0.55] : [0.38, 0.65, 0.98, 0.24]));
+          // Batched NEO orbits: 2 draw calls total instead of 60!
+          if (neoNomBatch) engine.drawLine(neoNomBatch, eVP, [0.38, 0.65, 0.98, 0.24], true);
+          if (neoHazBatch) engine.drawLine(neoHazBatch, eVP, [0.94, 0.27, 0.27, 0.55], true);
+          if (selectedNeo && selectedNeo.line) engine.drawLine(selectedNeo.line, eVP, [0.13, 0.83, 0.93, 0.95]);
         }
         NEOS.forEach(n => {
           const lp = TitanMath.orbitPos(n.a, n.e, n.inc, n.lan, n.phase0 + (simDay / n.period) * Math.PI * 2);

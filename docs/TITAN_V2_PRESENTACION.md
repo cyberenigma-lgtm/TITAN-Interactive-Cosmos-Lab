@@ -110,3 +110,4 @@ python -m http.server 5055 --bind 127.0.0.1
 - **Orbital Watch:** `http://127.0.0.1:5055/orbital_watch.html`
 
 > **Nota sobre compilación WASM:** el flujo `.github/workflows/build_wasm.yml` compila `engine/titan_core_v2.upl` → `public/wasm/titan_core_v2.wasm` automáticamente en GitHub Actions mediante Emscripten.
+

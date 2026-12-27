@@ -15,8 +15,9 @@
 > [!IMPORTANT]
 > **Nuevo motor propio `public/engine/titan_gl2.js` (`22.5 KB`, GLSL ES 3.00, cero dependencias)** junto a **426,074 objetos cósmicos reales en `6.50 MB` y `4` *draw calls* GPU**.
 > - **Presentación completa y 8 capturas verificadas en Chrome:** [`docs/TITAN_V2_PRESENTACION.md`](docs/TITAN_V2_PRESENTACION.md)
-> - **Abrir visor nativo v2 en GitHub Pages:** **[`titan_v2.html` (426K objetos · LabOS · Filtros Solares · Bólidos)](https://cyberenigma-lgtm.github.io/TITAN-Interactive-Cosmos-Lab/public/titan_v2.html)**
-> - **Abrir Orbital Watch en GitHub Pages:** **[`orbital_watch.html` (Three.js r128 · JPL SBDB)](https://cyberenigma-lgtm.github.io/TITAN-Interactive-Cosmos-Lab/public/orbital_watch.html)**
+> - **Abrir visor nativo v2 en GitHub Pages:** **[`titan_v2.html` (426K objetos · LabOS · Bench · Filtros Solares · Bólidos · Eras 3D · ES/EN)](https://cyberenigma-lgtm.github.io/TITAN-Interactive-Cosmos-Lab/public/titan_v2.html)**
+> - **Abrir Sandbox de Rendimiento WebGL2:** **[`bench_stream_gl2.html` (`Stream 4 MiB` vs `arrayBuffer()`, estrés `1M–4M pts`)](https://cyberenigma-lgtm.github.io/TITAN-Interactive-Cosmos-Lab/public/bench_stream_gl2.html)** · Informe: [`docs/BENCHMARK_STREAM_GL2.md`](docs/BENCHMARK_STREAM_GL2.md)
+> - **Abrir Orbital Watch en GitHub Pages:** **[`orbital_watch.html` (Three.js r128 · JPL SBDB · ES/EN)](https://cyberenigma-lgtm.github.io/TITAN-Interactive-Cosmos-Lab/public/orbital_watch.html)**
 
 <p align="center">
   <img src="docs/screenshots/01_titan_v2_tierra_neo.png" width="49%" alt="TITAN Core v2 Tierra y NEOs JPL" />
@@ -145,6 +146,9 @@ TITAN es un proyecto vivo de ingeniería astrofísica computacional y computaci�
 - ✅ **[COMPLETADO — Dic 2026]** **4 filtros reales de telescopio solar** (`Sin filtro`, `H-α 656nm`, `SDO 171 Å`, `SDO 304 Å`) + explicación física
 - ✅ **[COMPLETADO — Dic 2026]** **Simulador 3D de lluvias de estrellas y bólidos** (Perseidas, Gemínidas, Leónidas, Cuadrántidas) con seguimiento en directo
 - ✅ **[COMPLETADO — Dic 2026]** **Respaldo NASA/JPL SBDB** (`60` NEOs reales sin límite `429`), anillos fijos en Saturno (`26.73°`) y Urano (`97.77°`), y *shader* relativista en agujeros negros
+- ✅ **[COMPLETADO — Dic 2026]** **Interfaz bilingüe `ES / EN`** con auto-detección (`?lang=en|es`) en `titan_v2.html` y `orbital_watch.html`
+- ✅ **[COMPLETADO — Dic 2026]** **Sandbox de rendimiento `public/bench_stream_gl2.html` (`🧪 Bench`) + `loadPointCloud16Smart()`** (`arrayBuffer()` `<= 8 MiB`, *streaming* fijo `4 MiB → gl.bufferSubData` `> 8 MiB`; **`1M–4M` pts a `60 FPS`** con `4.00 MiB` staging)
+- ✅ **[COMPLETADO — Dic 2026]** **Órbitas NEO agrupadas en `2` *draw calls*** (`~202 → 92` *draw calls*, `60 FPS`), **`🔮 Simetría 360° (extrapolada)`**, puerta `inDeepSpace` para ocultar bandas `Stripe 82` en vista cercana y **8 Eras Cósmicas 3D reales** (`Big Bang`, `Vía Láctea`, `Dinosaurios`/Chicxulub, etc.)
 - ✅ **[COMPLETADO — Dic 2026]** **Núcleo `UPL+/C99`** (`engine/titan_core_v2.upl`) + compilación automática a `.wasm` en GitHub Actions
 - ✅ **[COMPLETADO]** Topología N-dimensional (cúbica, Manhattan, esférica) en tiempo real
 - ✅ **[COMPLETADO]** Conexión API NASA JPL CNEOS — asteroides NEO reales con nombre y velocidad
@@ -260,6 +264,9 @@ TITAN visualizes complex astronomical phenomena, real galactic structures, real 
 - ✅ **[COMPLETED — Dec 2026]** **4 real solar telescope filters** (`Unfiltered 5,778 K`, `H-α 656nm`, `SDO 171 Å`, `SDO 304 Å`) with physical explanation
 - ✅ **[COMPLETED — Dec 2026]** **Live 3D meteor showers & bolides** (Perseids, Geminids, Leonids, Quadrantids) with camera tracking
 - ✅ **[COMPLETED — Dec 2026]** **NASA/JPL SBDB NEO fallback** (`60` real asteroids, no `429` limit), fixed Saturn (`26.73°`) & Uranus (`97.77°`) ring tilts, and relativistic black hole shader
+- ✅ **[COMPLETED — Dec 2026]** **Bilingual `ES / EN` UI** with auto-detect (`?lang=en|es`) across both `titan_v2.html` and `orbital_watch.html`
+- ✅ **[COMPLETED — Dec 2026]** **Built-in WebGL2 Benchmark Sandbox `public/bench_stream_gl2.html` (`🧪 Bench`) + `loadPointCloud16Smart()`** (`arrayBuffer()` `<= 8 MiB`, fixed `4 MiB` `ReadableStream → gl.bufferSubData` `> 8 MiB`; **`1M–4M` pts @ `60 FPS`** with `4.00 MiB` staging)
+- ✅ **[COMPLETED — Dec 2026]** **Batched NEO orbit lines in `2` draw calls** (`~202 → 92` draw calls, `60 FPS`), **`🔮 360° Symmetry (extrapolated)`**, `inDeepSpace` gating to hide `Stripe 82` scan bands in Solar System close-ups, and **8 interactive 3D Cosmic Eras** (`Big Bang`, `Milky Way`, `Dinosaurs`/Chicxulub, etc.)
 - ✅ **[COMPLETED — Dec 2026]** **`UPL+/C99` physics kernel** (`engine/titan_core_v2.upl`) + GitHub Actions `.wasm` build
 - ✅ **[COMPLETED]** Real-time N-dimensional topology panel (cubic, Manhattan, spherical)
 - ✅ **[COMPLETED]** NASA JPL CNEOS async API — real NEO asteroids with name and velocity

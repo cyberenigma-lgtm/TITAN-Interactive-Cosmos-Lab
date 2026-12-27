@@ -405,6 +405,49 @@ export class TitanGL2 {
     return { vao, count: Math.floor(arrayBuffer.byteLength / 16) };
   }
 
+  /* Smart TitanPoint16 loader: fast arrayBuffer() <= 8 MiB, fixed 4 MiB ReadableStream -> bufferSubData > 8 MiB */
+  async loadPointCloud16Smart(url, thresholdBytes = 8 * 1024 * 1024) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + url);
+    const expected = parseInt(res.headers.get('content-length') || '0', 10);
+    if (!res.body || expected === 0 || expected <= thresholdBytes) {
+      return this.createInterleavedPointCloud16(await res.arrayBuffer());
+    }
+    const gl = this.gl;
+    const CHUNK = 4 * 1024 * 1024;
+    const stage = new Uint8Array(CHUNK);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, expected, gl.STATIC_DRAW);
+    const reader = res.body.getReader();
+    let writeOff = 0, carry = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      let srcOff = 0;
+      while (srcOff < value.byteLength) {
+        const take = Math.min(CHUNK - carry, value.byteLength - srcOff);
+        stage.set(value.subarray(srcOff, srcOff + take), carry);
+        carry += take; srcOff += take;
+        if (carry === CHUNK) {
+          gl.bufferSubData(gl.ARRAY_BUFFER, writeOff, stage);
+          writeOff += carry; carry = 0;
+        }
+      }
+    }
+    if (carry > 0) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, writeOff, stage.subarray(0, carry));
+      writeOff += carry;
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 16, 12);
+    gl.bindVertexArray(null);
+    return { vao, count: Math.floor(writeOff / 16), streamed: true };
+  }
+
   /* Reusable dynamic point-cloud updater (zero VRAM leak for live 3D simulations) */
   updateDynamicPoints(cloud, posArr, colArr, count) {
     const gl = this.gl;
